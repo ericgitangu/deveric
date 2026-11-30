@@ -15,13 +15,11 @@ import {
 
 export const revalidate = 60;
 
-type Props = {
-	params: {
-		slug: string;
-	};
-};
+type Params = { slug: string };
+// Next 15: params is a Promise in pages, layouts and generateMetadata.
+type Props = { params: Promise<Params> };
 
-export async function generateStaticParams(): Promise<Props["params"][]> {
+export async function generateStaticParams(): Promise<Params[]> {
 	return allProjects
 		.filter((p) => p.published)
 		.map((p) => ({
@@ -29,8 +27,9 @@ export async function generateStaticParams(): Promise<Props["params"][]> {
 		}));
 }
 
-export function generateMetadata({ params }: Props): Metadata {
-	const project = allProjects.find((p) => p.slug === params.slug);
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+	const { slug } = await params;
+	const project = allProjects.find((p) => p.slug === slug);
 	if (!project) {
 		return {};
 	}
@@ -51,7 +50,7 @@ export function generateMetadata({ params }: Props): Metadata {
 }
 
 export default async function PostPage({ params }: Props) {
-	const slug = params?.slug;
+	const { slug } = await params;
 	const project = allProjects.find((project) => project.slug === slug);
 
 	if (!project) {

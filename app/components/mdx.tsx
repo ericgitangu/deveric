@@ -3,7 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMDXComponent } from "next-contentlayer/hooks";
 // Generic component type
-type CustomComponent<T extends keyof JSX.IntrinsicElements> = React.FC<
+// React 19 types dropped the global JSX namespace; use React.JSX.
+type CustomComponent<T extends keyof React.JSX.IntrinsicElements> = React.FC<
 	ComponentPropsWithoutRef<T> & { className?: string }
 >;
 
