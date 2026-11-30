@@ -16,13 +16,13 @@ Records are addressed by a 24-character hex id. Before an id from a request goes
 ^[0-9a-fA-F]{24}$
 ```
 
-Start, 24 hex characters, end. Most of us have written that line.
+Start, 24 hex characters, end.
 
 A red-team pass sent the guard a valid id with a newline after it. The guard said yes.
 
 In Perl-style regex engines, the backend's included, `$` does not mean "the end of the string". It means "the end of the string, or just before a newline that ends it". So 24 hex characters plus a newline is 25 characters, and it passes a check whose whole job is to say "exactly 24".
 
-I'm not claiming an exploit or an incident. The finding was narrower, and enough for me: a validator accepted input it was written to refuse.
+No exploit or incident here. The finding: a validator accepted input it was written to refuse.
 
 ## The decision
 
@@ -49,11 +49,9 @@ LOOSE.match(good + "\n")    # a match: $ stops before the final newline
 STRICT.match(good + "\n")   # None
 ```
 
-A complete, runnable version with tests is in [this gist](GIST_URL).
-
 ## Fix two: the copies
 
-Fixing the helper fixed the helper. The same pattern was also written inline at call sites across the codebase: request handlers, scheduled jobs, tools.
+Fixing the helper did not touch the copies. The same pattern was also written inline at call sites across the codebase: request handlers, scheduled jobs, tools.
 
 So the second test doesn't test behaviour. It reads the source. It walks the first-party code, skips vendored folders, and fails on any line where the id pattern still ends in `$`, naming the file and the line.
 
@@ -63,13 +61,13 @@ That test stays in the suite. A new `$`-anchored id check now fails the build be
 
 ## Three things that bit
 
-**Tests that pinned the old text.** Several older tests assert that a particular guard exists in a particular file by matching the source text. They were pinned to the `$` spelling and failed the moment the fix landed. Each pin was updated to follow the new anchor. Annoying, and also the system working: those pins exist so a guard can't quietly disappear.
+**Tests that pinned the old text.** Several older tests assert that a particular guard exists in a particular file by matching the source text. They were pinned to the `$` spelling and failed the moment the fix landed. Each pin was updated to follow the new anchor. They exist so a guard can't quietly disappear.
 
-**The mechanical change was too mechanical.** One of the files it touched is a generator that writes test scripts for an API client, and those scripts are JavaScript. JavaScript has no `\z`, and its `$` without the multiline flag already means the true end. The replace had broken a line that was correct. I put it back and exempted that one file from the scan, with the reason written next to the exemption.
+**The replace was too broad.** One of the files it touched is a generator that writes test scripts for an API client, and those scripts are JavaScript. JavaScript has no `\z`, and its `$` without the multiline flag already means the true end. The replace had broken a line that was correct. I put it back and exempted that one file from the scan, with the reason written next to the exemption.
 
-`$` is not one thing. It depends on whose regex engine is reading it.
+`$` means different things in different engines.
 
-**A number that isn't.** Same red-team pass, same family of bug. A money bounds check read: refuse below the minimum, refuse above the maximum. NaN compares false against both, so it walked through. And a string like `1e999` counts as numeric but converts to infinity.
+**NaN and infinity.** Same red-team pass, same family of bug. A money bounds check read: refuse below the minimum, refuse above the maximum. NaN compares false against both, so it walked through. And a string like `1e999` counts as numeric but converts to infinity.
 
 Now an amount that is not finite is refused by name before the range checks, and reads as zero where amounts are parsed.
 
@@ -90,14 +88,4 @@ def within_bounds(value, low, high):
 
 - The strict anchor in the shared guards and at every inlined copy, and the finite-amount checks, are in a release that is running in production.
 - The source check runs with the test suite. It covers first-party backend code; one JavaScript-generating file is exempt on purpose, for the reason above.
-- No incident and no exploit claimed. This is a finding from a red-team pass, closed.
-
-## Takeaways
-
-- `$` can match before a final newline. If you mean the end, write `\z`, or use a full-match call.
-- A guard that says yes to one thing it shouldn't is not a guard for that thing.
-- Fixing the helper doesn't fix the copies. Search for them, then turn the search into a test.
-- A mechanical replace still needs a reader. The same character means different things in different engines.
-- Range checks pass NaN. Check finite first.
-
-One character, one afternoon. Turns out `$` was never the bottom line.
+- A red-team finding, closed. No incident, no exploit.

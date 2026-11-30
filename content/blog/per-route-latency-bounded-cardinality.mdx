@@ -18,7 +18,7 @@ The textbook fix is a latency histogram labelled by route. The textbook trap is 
 - **The internet sends paths you never wrote.** A scanner walking a wordlist mints a new label value with every request.
 - **A histogram multiplies everything.** Routes x methods x status classes x buckets.
 
-In a metrics store, every distinct label set is a time series held in memory. Unbounded labels are how the dashboard takes down the thing that watches production.
+In a metrics store, every distinct label set is a time series held in memory.
 
 ## The constraints
 
@@ -31,13 +31,13 @@ In a metrics store, every distinct label set is a time series held in memory. Un
 
 A pure function turns a path into a route. The query string goes. UUIDs, long hex ids, plain numbers and long opaque tokens become `:id`. Anything outside a small safe alphabet is replaced, and the result is length-bounded. A version segment like `v2` is a word, not an id, and there's a test row that says so.
 
-Some lines must not count at all: static assets, our own health probes, lines that don't parse, and the inner hop. A request passes two proxy hops and both write the log, so only the outer one counts or every request is measured twice. Each dropped line is counted by reason. A drop you don't count is a hole in the data you can't see.
+Some lines must not count at all: static assets, our own health probes, lines that don't parse, and the inner hop. A request passes two proxy hops and both write the log, so only the outer one counts or every request is measured twice. Each dropped line is counted by reason.
 
 ## Step two: seats, and a cap
 
 A route gets its own series only after it has been seen a few times, and only while there is a free seat. Everything else lands in one series called `other`. Nothing is lost: the totals still add up. A scanner's one-off paths never reach the threshold, so they never get a series.
 
-That bounded the cardinality. It also had a flaw I only saw after writing it down.
+That bounded the cardinality, but it had a flaw.
 
 ## Problem two: top-K was really first-K
 
@@ -72,13 +72,13 @@ def rerank(self):
 
 The full pattern as a standalone file, with a self-test, is in [this gist](https://gist.github.com/ericgitangu/b01cc740429f088fad7d5a963034a2e8).
 
-## The eviction detail that matters
+## Eviction
 
 When a route loses its seat, its histogram is not deleted. It is added into `other`, bucket by bucket, for the same method and status class.
 
 Delete it and the total request count drops. A counter that goes down reads as a reset, and every rate over it is wrong for that window. Merged, the route's own series ends and the totals stay monotonic. The promoted route starts its own series from zero. Its earlier hits were already counted in `other`, and they stay there.
 
-## The boring parts that make it trustworthy
+## Operational details
 
 - **Read each line once.** The state holds the log file's identity, an offset and the histograms. A rotated log is finished from the rotated file, matched by identity and not by name, before the new one is read. A log truncated in place restarts at zero. There is a read budget per run, so a backlog is worked off over several runs.
 - **State first, then metrics**, both written to a temporary file and renamed. A crash between the two re-renders from the saved state on the next run.
@@ -95,17 +95,6 @@ Delete it and the total request count drops. A counter that goes down reads as a
 ## Where it is
 
 The exporter, the rollup rules and the slow-endpoints read are in the release that went live in production this week. The cap, the decay and the margin are settings, not constants.
-
-## Takeaways
-
-- A label with no upper bound is a memory leak with a dashboard on top.
-- Cap the series in the exporter. Don't rely on traffic being polite.
-- A top-K that never forgets is a first-K. Decay the scores.
-- Add hysteresis, or two similar routes will fight over the last seat every run.
-- When you drop a series, merge its counts somewhere. Counters must not go down.
-- Count what you drop, by reason.
-
-The exporter has a short memory by design. It decays gracefully.
 
 ---
 

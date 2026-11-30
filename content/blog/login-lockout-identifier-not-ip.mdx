@@ -12,9 +12,7 @@ I'm Eric Gitangu. I work on the backend of a mobility/fintech platform. This is 
 
 The logs showed scripted sign-in attempts against one account. A few tries, then a new source address, then a few more. The addresses came from anonymising networks, so there was always another one.
 
-The rate limit at the edge was per address, and every address stayed politely under it. The login endpoint being hit kept no count of failures per account. Nothing, anywhere, added the attempts up.
-
-Rate limiting by IP is checking hats at the door. The script just kept changing hats.
+The rate limit at the edge was per address, and every address stayed politely under it. The login endpoint being hit kept no count of failures per account. Nothing added the attempts up.
 
 ## The decision
 
@@ -73,8 +71,6 @@ The code-request endpoint had the same leak in a different shape. For a known id
 
 The sends are now queued and run after the response has been flushed to the client. Where the runtime can't finish a response early, they run inline as before. A failed send is logged by error type only, because a provider's error message can carry the phone number or the code.
 
-"Constant time" would be generous. "Same work" is honest.
-
 ## Tests
 
 - **The guard:** locks at the threshold and not before, follows the identifier and not the address, treats unknown and known identifiers identically, does not extend on refused attempts, clears on success, fails open with a log line, and never logs a raw identifier or a password.
@@ -88,14 +84,3 @@ A generic, runnable version of the pattern (guard, one-hash check, keyed log ref
 
 - Everything above is in a release that is live in production.
 - What I'm not claiming: that guessing is now impossible. A lockout slows it down. The timing test is a tolerance, not a proof. And someone who knows an identifier can still lock it for the window. That is the trade, on purpose.
-
-## Takeaways
-
-- Rate-limit the target, not only the source.
-- Check the lock before you look anything up.
-- Don't let a locked-out client extend its own lock.
-- A plain hash in a log is a lookup table waiting for a guess.
-- Every failed sign-in should cost the same work and return the same body.
-- Send the SMS after the answer.
-
-The script still has plenty of hats. The door just stopped looking at them.
