@@ -20,6 +20,11 @@ const nextConfig = {
 				destination: "/projects/multilingual-ai-assistant",
 				permanent: true,
 			},
+			// Page 1 of each listing is the listing itself; keep one URL per page.
+			{ source: "/projects/page", destination: "/projects", permanent: true },
+			{ source: "/projects/page/1", destination: "/projects", permanent: true },
+			{ source: "/blog/page", destination: "/blog", permanent: true },
+			{ source: "/blog/page/1", destination: "/blog", permanent: true },
 		];
 	},
 	// *.vercel.app aliases of the production deployment (deveric-io.vercel.app,
