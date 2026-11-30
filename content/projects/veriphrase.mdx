@@ -1,6 +1,6 @@
 ---
-title: Veriphrase — LLM-Generated Memorable Phrases for Confirmation Codes
-description: A prototype that turns an opaque confirmation code into a memorable three-word phrase, using OpenAI to propose genre-themed words and NLTK part-of-speech tagging to filter them, behind a Django REST API and a Next.js 14 frontend.
+title: "Veriphrase: LLM-Generated Memorable Phrases for Confirmation Codes"
+description: Prototype that turns a confirmation code into a memorable three-word phrase. OpenAI proposes genre-themed words and NLTK part-of-speech tagging filters them, behind a Django REST API and a Next.js 14 frontend.
 date: "2024-07-28"
 url: https://github.com/ericgitangu/veriphrase
 repository: ericgitangu/veriphrase
@@ -9,7 +9,7 @@ published: true
 
 # Overview
 
-Confirmation codes like `X7KQ-29PL` are easy for computers and hard for people, especially when a customer is reading one aloud to a support agent. Veriphrase explores a friendlier encoding: map each code to a short, memorable phrase such as `silver-dragon-wanders`, which is easier to say, hear and type back. It's a two-day prototype from July 2024, built to test whether an LLM could generate good candidate words reliably.
+Confirmation codes like `X7KQ-29PL` are easy for computers and hard for people, especially when a customer is reading one aloud to a support agent. Veriphrase maps each code to a short phrase such as `silver-dragon-wanders`, which is easier to say, hear and type back. It is a two-day prototype from July 2024, built to test whether an LLM could generate good candidate words reliably.
 
 # How it works
 
@@ -26,12 +26,12 @@ Confirmation codes like `X7KQ-29PL` are easy for computers and hard for people, 
 
 # What a production version needs
 
-The prototype answers the interesting question — LLM plus POS filtering gives pronounceable, on-theme phrases — but it's deliberately thin elsewhere, and making it production-grade would mean:
+The prototype shows that an LLM plus POS filtering gives pronounceable, on-theme phrases. It is thin elsewhere. A production version needs:
 
-- **Durable, collision-checked storage.** Mappings are held in memory, so they don't survive a restart and decoding isn't yet keyed by phrase. A real version stores code ↔ phrase pairs in a database with a uniqueness constraint and retries on collision.
-- **A deterministic option.** For high volume, a fixed curated wordlist (in the spirit of the EFF dice lists) indexed by the code's bits gives reversible encoding with no LLM call on the hot path, with the LLM kept for curating themed lists offline.
+- **Durable, collision-checked storage.** Mappings are held in memory, so they do not survive a restart, and decoding is not yet keyed by phrase. Store code ↔ phrase pairs in a database with a uniqueness constraint and retry on collision.
+- **A deterministic option.** At high volume, a fixed curated wordlist (like the EFF dice lists) indexed by the code's bits gives reversible encoding with no LLM call on the hot path. The LLM would curate themed lists offline.
 - **Hardening:** environment-specific settings, restricted allowed hosts, authentication and rate limiting on the encode endpoint, and tests.
-- **Lean dependencies:** the backend pins several ML frameworks it doesn't import, which bloats the image.
+- **Fewer dependencies:** the backend pins several ML frameworks it does not import, which bloats the image.
 
 # Built with
 

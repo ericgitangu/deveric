@@ -1,6 +1,6 @@
 ---
 title: PayGoHub - Solar Pay-As-You-Go Platform
-description: ASP.NET Core 10.0 MVC platform for solar home system management — payments, loans, installations, device monitoring — deployed to GCP Cloud Run (africa-south1) with Google OAuth and EF Core on Cloud SQL PostgreSQL.
+description: "ASP.NET Core 10.0 MVC platform for managing solar home systems: payments, loans, installations and device monitoring. Runs on GCP Cloud Run (africa-south1) with Google OAuth and EF Core on Cloud SQL PostgreSQL."
 date: "2024-12-21"
 url: https://paygohub-904401126919.africa-south1.run.app
 repository: ericgitangu/PayGoHub
@@ -9,7 +9,7 @@ published: true
 
 # Preview
 
-PayGoHub manages the full customer lifecycle for solar Pay-As-You-Go companies: onboarding, M-Pesa payments, loan tracking, installation scheduling, and device health — from a single ASP.NET Core MVC dashboard targeting African markets (Kenya, Tanzania, Uganda).
+PayGoHub manages the customer lifecycle for solar Pay-As-You-Go companies (onboarding, M-Pesa payments, loan tracking, installation scheduling, device health) from one ASP.NET Core MVC dashboard. It targets Kenya, Tanzania and Uganda.
 
 **Live:** [paygohub-904401126919.africa-south1.run.app](https://paygohub-904401126919.africa-south1.run.app)
 **API Docs:** [/api-docs](https://paygohub-904401126919.africa-south1.run.app/api-docs)
@@ -17,7 +17,7 @@ PayGoHub manages the full customer lifecycle for solar Pay-As-You-Go companies: 
 
 # Architecture
 
-Clean Architecture — four projects with strict dependency inversion:
+Clean Architecture with four projects and inverted dependencies:
 
 ```
 PayGoHub/
@@ -33,16 +33,16 @@ PayGoHub/
 └── Dockerfile                     # Multi-stage: SDK → runtime
 ```
 
-# Key Features
+# Features
 
-- **Dashboard** — Real-time KPIs: revenue, customers, active loans, installations; Chart.js visualisations
-- **Customer Management** — Full CRUD with region/district organisation and M-Pesa integration
-- **Payment Processing** — M-Pesa, MTN MoMo, Bank, Cash tracking
-- **Loan Management** — Lifecycle from application through payoff with balance calculations
-- **Installations** — Technician scheduling, SHS system assignment, completion tracking
-- **Device Monitoring** — Serial numbers, battery health, sync status across 80W–200W systems
-- **Activity Feed** — Entity-level audit log with icon-tagged entries
-- **Google OAuth** — One-click sign-in; cookie-only fallback when credentials absent
+- **Dashboard:** revenue, customers, active loans and installations as Chart.js charts
+- **Customers:** CRUD organised by region and district, with M-Pesa details
+- **Payments:** M-Pesa, MTN MoMo, bank and cash
+- **Loans:** application through payoff, with balance calculations
+- **Installations:** technician scheduling, system assignment, completion tracking
+- **Device monitoring:** serial numbers, battery health and sync status across 80W to 200W systems
+- **Activity feed:** entity-level audit log
+- **Google OAuth:** falls back to cookie-only sign-in when credentials are absent
 
 # Technology Stack
 
@@ -51,7 +51,7 @@ PayGoHub/
 - EF Core 10.0 + Npgsql.EntityFrameworkCore.PostgreSQL 10.0
 - PostgreSQL 16 (GCP Cloud SQL, africa-south1)
 - ASP.NET Core Data Protection (EF Core key-ring persistence)
-- Google OAuth 2.0 (conditional registration — app boots without credentials)
+- Google OAuth 2.0 (registered conditionally, so the app boots without credentials)
 - Swagger / OpenAPI via Swashbuckle
 
 ## Frontend
@@ -59,11 +59,11 @@ PayGoHub/
 
 ## DevOps
 - **GCP Cloud Run** (africa-south1, scale-to-zero, free tier)
-- **Artifact Registry** — Docker image store
-- **Cloud Build** — CI/CD container pipeline
-- **Secret Manager** — OAuth credentials at runtime
-- **Cloud SQL** — Shared PostgreSQL, unix-socket connection
-- GitHub Actions — build, test, security scan, E2E
+- **Artifact Registry:** Docker image store
+- **Cloud Build:** container pipeline
+- **Secret Manager:** OAuth credentials at runtime
+- **Cloud SQL:** shared PostgreSQL over a unix socket
+- GitHub Actions: build, test, security scan, E2E
 
 # Deployment
 
@@ -86,13 +86,13 @@ gcloud logging read \
 
 # Engineering Challenges
 
-## 1 — Migration idempotency on Cloud Run
+## 1. Migration idempotency on Cloud Run
 
-**Problem:** EF Core's `MigrateAsync()` runs migrations in a single call. A failure in any migration's `Up()` halts the chain — subsequent migrations never apply. Cloud Run containers start fresh on every revision, so each deploy re-runs `MigrateAsync()` against migrations that may be partially applied.
+**Problem:** EF Core's `MigrateAsync()` runs migrations in a single call. A failure in any migration's `Up()` halts the chain, so later migrations never apply. Cloud Run containers start fresh on every revision, so each deploy re-runs `MigrateAsync()` against migrations that may be partially applied.
 
-**Root cause:** An early corrective migration (`FixSnakeCaseSchema`) tried to drop/recreate tables and rename columns without guarding against already-applied state. A downstream migration (`AddDataProtectionKeys`) conflicted with it — both tried the same renames, and whichever ran first left the other in an invalid starting state.
+**Root cause:** An early corrective migration (`FixSnakeCaseSchema`) tried to drop and recreate tables and rename columns without guarding against already-applied state. A later migration (`AddDataProtectionKeys`) conflicted with it: both tried the same renames, and whichever ran first left the other with an invalid starting state.
 
-**Fix:** Replaced all structural operations in corrective migrations with guarded raw SQL:
+**Fix:** Replaced the structural operations in corrective migrations with guarded raw SQL:
 
 ```sql
 DO $$
@@ -110,28 +110,28 @@ CREATE TABLE IF NOT EXISTS "DataProtectionKeys" (...);
 
 **Rule:** Every corrective migration must be a no-op when re-run on a DB where the change is already applied.
 
-## 2 — Npgsql column name mismatch (PascalCase vs snake_case)
+## 2. Npgsql column name mismatch (PascalCase vs snake_case)
 
-**Problem:** Raw SQL migrations from an earlier phase created columns with quoted PascalCase names (`"AccountNumber"`). Entity configurations used explicit `HasColumnName("account_number")` — Npgsql's default does not auto-convert. Result: every query touching `customers` failed with `column c.account_number does not exist`.
+**Problem:** Raw SQL migrations from an earlier phase created columns with quoted PascalCase names (`"AccountNumber"`). Entity configurations used explicit `HasColumnName("account_number")`, and Npgsql does not convert between the two. Every query touching `customers` failed with `column c.account_number does not exist`.
 
-**Fix:** Added a targeted migration with a guarded `RENAME COLUMN`. Also audited all entity configurations in `Data/Configurations/` to confirm `HasColumnName` declarations match the physical schema.
+**Fix:** Added a migration with a guarded `RENAME COLUMN`, then checked every `HasColumnName` in `Data/Configurations/` against the physical schema.
 
-**Rule:** If you mix raw-SQL migrations with EF-scaffolded migrations, keep a single source of truth for column names. Prefer explicit `HasColumnName` in config, verify it matches what the DB actually has.
+**Rule:** If raw-SQL and EF-scaffolded migrations are mixed, keep one source of truth for column names: explicit `HasColumnName` in config, checked against the database.
 
-## 3 — OAuth correlation failures across container restarts
+## 3. OAuth correlation failures across container restarts
 
-**Problem:** ASP.NET Core Data Protection generates a key ring in-process at startup. On Cloud Run, each revision or scale-out spawns a new container with a fresh ring. The OAuth challenge writes a state cookie encrypted by ring A; the callback hits container B (ring B) → `Correlation failed`.
+**Problem:** ASP.NET Core Data Protection generates a key ring in-process at startup. On Cloud Run, each revision or scale-out spawns a new container with a fresh ring. The OAuth challenge writes a state cookie encrypted by ring A. If the callback lands on container B (ring B), the result is `Correlation failed`.
 
 **Fix:**
-1. `PayGoHubDbContext` implements `IDataProtectionKeyContext` — adds `DbSet<DataProtectionKey> DataProtectionKeys`
+1. `PayGoHubDbContext` implements `IDataProtectionKeyContext` and exposes `DbSet<DataProtectionKey> DataProtectionKeys`
 2. `AddDataProtection().PersistKeysToDbContext<PayGoHubDbContext>()` in `Program.cs`
-3. Migration creates `"DataProtectionKeys"` table (quoted — EF Core uses the exact name)
+3. A migration creates the `"DataProtectionKeys"` table (quoted, because EF Core uses the exact name)
 
-All containers now share one key ring via the database.
+All containers now share one key ring through the database.
 
-## 4 — Conditional OAuth registration
+## 4. Conditional OAuth registration
 
-**Problem:** `AddGoogle()` throws `ArgumentException: The value cannot be an empty string (ClientId)` at startup when credentials are not configured — blocking CI builds and local dev without OAuth setup.
+**Problem:** `AddGoogle()` throws `ArgumentException: The value cannot be an empty string (ClientId)` at startup when credentials are not configured, which blocked CI builds and local dev without OAuth setup.
 
 **Fix:**
 ```csharp
@@ -139,7 +139,7 @@ var hasGoogleOAuth = !string.IsNullOrEmpty(googleClientId) && !string.IsNullOrEm
 if (hasGoogleOAuth) { authBuilder.AddGoogle(options => { ... }); }
 ```
 
-The app boots and serves in cookie-only mode when OAuth credentials are absent.
+Without OAuth credentials the app boots and serves in cookie-only mode.
 
 # Database Schema
 

@@ -1,6 +1,6 @@
 ---
-title: UniRides — Ride-Sharing Reimagined
-description: Production-grade ride-sharing platform with real-time Google Maps integration, Places Autocomplete, live ETA via Distance Matrix API, Kenyan market-rate pricing, and a FastAPI + GCP Cloud Run backend. Full-stack Next.js 16 PWA deployed on Vercel / Fly.io.
+title: "UniRides: Ride-Sharing"
+description: "Ride-sharing app for Nairobi: a Next.js 16 PWA on Google Maps Platform with live ETA and Kenyan market-rate fares, backed by FastAPI on GCP Cloud Run."
 date: "2026-04-01"
 url: https://unirides.unicorns.run
 repository: ericgitangu/unirides
@@ -9,89 +9,60 @@ published: true
 
 # Preview
 
-Visit [unirides.unicorns.run](https://unirides.unicorns.run) to experience a production-grade ride-sharing app built from the ground up. Request rides between any two locations in Nairobi with real-time fare estimates, route visualization, and live driver tracking.
+[unirides.unicorns.run](https://unirides.unicorns.run) lets you request rides between two locations in Nairobi with fare estimates, route visualization and driver tracking.
 
 # Architecture
 
-## Frontend — Next.js 16 PWA on Fly.io
+## Frontend: Next.js 16 PWA on Fly.io
 
-The frontend is a fully client-rendered Progressive Web App built with **Next.js 16**, **TailwindCSS v4**, and the **@vis.gl/react-google-maps** SDK. It runs on Fly.io with scale-to-zero for $0 idle cost.
+A client-rendered PWA built with Next.js 16, TailwindCSS v4 and `@vis.gl/react-google-maps`. It runs on Fly.io with scale-to-zero, so idle cost is $0.
 
-### Google Maps Platform Integration (5 APIs)
+### Google Maps Platform
 
-- **Maps JavaScript API** — Satellite/hybrid map with Advanced Markers, custom Map ID, and repositioned controls for mobile UX
-- **Places API (Autocomplete)** — Real-time location search for both pickup and dropoff with "Powered by Google" attribution
-- **Geocoding API** — Reverse geocode GPS coordinates to human-readable addresses with retry logic
-- **Directions API** — Route polyline rendering between pickup and dropoff via DirectionsService/DirectionsRenderer
-- **Distance Matrix API** — Live ETA and remaining distance calculation with dynamic polling (3s during active ride, 10s when accepted)
+- **Maps JavaScript API:** satellite/hybrid map with Advanced Markers and controls moved for mobile use
+- **Places Autocomplete:** pickup and dropoff search
+- **Geocoding:** reverse-geocodes GPS coordinates, with retries
+- **Directions:** route polyline between pickup and dropoff
+- **Distance Matrix:** live ETA and remaining distance, polled every 3s during an active ride and every 10s once a ride is accepted
 
-### State Management & Real-Time Updates
+### State and real-time updates
 
-Zustand manages ride state including current location, pickup/dropoff, fare estimates, driver location, recent searches, and saved places. Real-time ride tracking uses WebSocket with automatic fallback to HTTP polling at status-aware intervals.
+Zustand holds ride state: location, pickup/dropoff, fare estimate, driver location, recent searches and saved places. Ride tracking uses WebSocket and falls back to HTTP polling at status-aware intervals.
 
-### Kenyan Market-Rate Pricing
+### Kenyan market-rate pricing
 
-Fares are calculated client-side using post-2025 Kenyan ride-sharing rates (aligned with Bolt/Uber after the 50% fare increase mandated by Kenya's transport authority):
+Fares are calculated client-side from post-2025 Kenyan ride-sharing rates, aligned with Bolt and Uber after the 50% fare increase mandated by Kenya's transport authority:
 
 ```typescript
 const KENYAN_RATES = {
   base_fare: 120,    // KES
-  per_km: 35,        // KES — between Bolt (33) and Uber (36.8)
+  per_km: 35,        // KES, between Bolt (33) and Uber (36.8)
   per_minute: 3.5,   // KES
   minimum_fare: 250, // KES
   booking_fee: 20,   // KES
 }
 ```
 
-A 21km trip from Kiserian to Lavington Mall shows **~KES 1,000** — matching real-world Bolt/Uber estimates.
+A 21km trip from Kiserian to Lavington Mall comes to about KES 1,000, in line with Bolt and Uber estimates.
 
-### Mobile-First UX
+### Mobile UX
 
-- Satellite/hybrid map view with repositioned controls (zoom at right-center, fullscreen at left-top)
-- Sticky top bar with theme toggle and login above mobile browser chrome (z-20 + safe-area-inset)
-- Opaque ride panels (bg-black/95) for readability over satellite imagery
-- Safe-area-inset support for iOS notch and Android gesture navigation
-- Haptic feedback on ride events via the Vibration API
+- Ride panels are opaque (bg-black/95) because translucent panels were hard to read over satellite imagery
+- Sticky top bar with safe-area-inset support for the iOS notch and Android gesture navigation
+- Haptic feedback on ride events through the Vibration API
 
-## Backend — FastAPI on GCP Cloud Run
+## Backend: FastAPI on GCP Cloud Run
 
-Production-grade Python backend with:
+- FastAPI with async SQLAlchemy 2.0 and Pydantic v2
+- Neon PostgreSQL (free tier) with Alembic migrations
+- Upstash Redis for sessions, rate limiting and pub/sub
+- Server-side Google Maps calls for route calculation, fare estimation and driver matching
+- JWT authentication with bcrypt and token refresh
+- WebSocket endpoint for ride status
+- structlog with correlation IDs
 
-- **FastAPI** with async SQLAlchemy 2.0 and Pydantic v2 schemas
-- **Neon PostgreSQL** (free tier) with Alembic migrations
-- **Upstash Redis** for session management, rate limiting, and real-time pub/sub
-- **Google Maps server-side APIs** for route calculation, fare estimation, and driver matching
-- **JWT authentication** with bcrypt password hashing and token refresh
-- **WebSocket** endpoint for real-time ride status updates
-- **Structured logging** with correlation IDs via structlog
-
-### GCP Services Used
-
-| Service | Purpose |
-|---------|---------|
-| Cloud Run | API hosting, scale-to-zero |
-| Secret Manager | JWT secret, DB URL, API keys |
-| Cloud Build | CI/CD pipeline |
-| Artifact Registry | Docker image storage |
-| Google Maps Platform | Directions, Distance Matrix, Geocoding, Places |
+GCP services: Cloud Run (scale-to-zero), Secret Manager (JWT secret, DB URL, API keys), Cloud Build, Artifact Registry.
 
 ## Authentication
 
-NextAuth v5 with Google OAuth provider. Sessions are managed server-side with JWT tokens passed to the FastAPI backend. `AUTH_TRUST_HOST=true` for non-localhost deployments on Fly.io.
-
-# Technology
-
-- Next.js 16 (Turbopack)
-- TypeScript
-- TailwindCSS v4
-- @vis.gl/react-google-maps
-- Google Maps Platform (5 APIs)
-- Zustand (state management)
-- NextAuth v5 (Google OAuth)
-- FastAPI (Python)
-- SQLAlchemy 2.0 (async)
-- Neon PostgreSQL
-- Upstash Redis
-- GCP Cloud Run
-- Fly.io (frontend)
-- Docker (multi-stage builds)
+NextAuth v5 with Google OAuth. Sessions are managed server-side, and JWTs are passed to the FastAPI backend. Fly.io deployments need `AUTH_TRUST_HOST=true` because they are not on localhost.

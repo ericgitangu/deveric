@@ -1,52 +1,30 @@
 ---
 title: Elixir Identicons
-description: Generate unique identicon avatars from strings using Elixir
+description: Elixir command-line tool that turns a string into a deterministic 5x5 identicon PNG.
 date: "2024-12-06"
 url: https://github.com/ericgitangu/elixir-create-identicons
 repository: ericgitangu/elixir-create-identicons
 published: true
 ---
 
-A command-line tool that generates unique, visually distinct identicon images from input strings using Elixir's functional programming paradigm.
-
-## Built with
-
-- Elixir
-- OTP
-- EEx (Embedded Elixir)
-
-## Key Features
-
-### Deterministic Generation
-- Same input always produces identical identicon
-- MD5 hashing for consistent color and pattern
-- Symmetrical 5x5 grid pattern
-
-### Functional Design
-- Pure functional implementation
-- Pattern matching for grid generation
-- Pipe operator for clean data flow
-
-### Image Output
-- PNG image generation
-- Customizable grid size
-- Color derived from input hash
+A command-line tool that generates identicon images from input strings. Written in Elixir with OTP and EEx.
 
 ## How It Works
 
-1. **Hash Input**: Convert string to MD5 hash
-2. **Pick Color**: Extract RGB values from hash
-3. **Build Grid**: Create 5x5 grid from hash bytes
-4. **Mirror Row**: Apply horizontal symmetry
-5. **Filter Odds**: Determine filled squares
-6. **Generate Image**: Render to PNG file
+The same input always produces the same image. The color and pattern both come from an MD5 hash of the input.
+
+1. **Hash input:** convert the string to an MD5 hash
+2. **Pick color:** take RGB values from the hash bytes
+3. **Build grid:** lay out a 5x5 grid from the hash bytes
+4. **Mirror rows:** mirror each row horizontally for symmetry
+5. **Filter odds:** odd-valued squares are dropped; the even ones are filled
+6. **Render:** write the grid to a PNG
+
+The grid is built with pattern matching and a pipe chain. Grid size is configurable.
 
 ## Use Cases
 
-- Default user avatars
-- Visual identifiers for hashes
-- Unique project/repo icons
-- Anonymous user representation
+Default user avatars, visual identifiers for hashes, project icons.
 
 ## Preview
 

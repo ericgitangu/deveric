@@ -10,12 +10,12 @@ I'm Eric Gitangu. I work on the backend of a mobility/fintech platform. This pos
 
 ## The problem
 
-The shell scripts in our repo are not side projects. They deploy production, apply configuration and decide whether a merge is allowed. They were also the one kind of code with no automated check. The backend had a static analyser with a baseline. The scripts had code review and hope.
+The shell scripts in our repo are not side projects. They deploy production, apply configuration and decide whether a merge is allowed. They were also the one kind of code with no automated check. The backend had a static analyser with a baseline. The scripts had code review only.
 
 Turning a linter on in old code usually ends one of two ways:
 
-- **Fix everything first.** A week of diffs nobody asked for, in the scripts you least want to touch.
-- **Warn only.** A wall of yellow that everyone scrolls past by day three.
+- **Fix everything first.** Diffs nobody asked for, in the scripts you least want to touch.
+- **Warn only.** A wall of warnings that everyone scrolls past.
 
 I wanted a third outcome: old findings tolerated, new ones refused, and a tolerated set that can only get smaller.
 
@@ -23,7 +23,7 @@ I wanted a third outcome: old findings tolerated, new ones refused, and a tolera
 
 Not every finding is the same kind of problem, so each check got its own rule.
 
-- **Syntax (`bash -n`): never tolerated.** A script that does not parse is not debt. It is an outage with a date on it.
+- **Syntax (`bash -n`): never tolerated.** A script that does not parse is an outage, not debt.
 - **Lint (ShellCheck): a baseline.** Existing findings are recorded. Anything beyond them fails.
 - **Format (shfmt): enforced on new files only.** Existing scripts get a report. The indent is detected per file, never imposed, so the gate does not start a formatting war or bury a real change in whitespace.
 
@@ -59,7 +59,7 @@ def regenerate(old, current):
 
 A new entry is refused. A higher count is refused. Regenerating takes the smaller of the old and the current number per entry, so an entry that was never there cannot appear. Creating the baseline is a separate one-time mode that refuses to run when a baseline exists.
 
-The file has one direction. It shrank twice on the day it was created, because fixing a finding was now the shortest way through the gate.
+It shrank twice on the day it was created, because fixing a finding was now the shortest way through the gate.
 
 The full pattern with a self-test is in [this gist](https://gist.github.com/ericgitangu/ca23030734b3396e4c5e9e9815024cb6).
 
@@ -93,17 +93,6 @@ Each bug got a failing test first, then the fix.
 ## Where it is
 
 The gate, the ratchet and the deploy-time syntax check are in the release that went live in production this week. The baseline is shorter than the day it was written.
-
-## Takeaways
-
-- A syntax error is not debt. Don't put it in a baseline.
-- Baseline by count per file and rule, not by line number.
-- A baseline without a ratchet is a suggestion. Compare it with the last commit and refuse growth.
-- A gate is code. Give it tests, and have someone try to break it.
-- A worker that works out its own context will sooner or later check the wrong thing. Pass the context in.
-- A check that cannot find its input must fail, not skip.
-
-Technical debt, now with a no-new-borrowing clause.
 
 ---
 

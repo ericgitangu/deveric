@@ -20,7 +20,7 @@ Three things follow from that:
 
 1. **The app can't tell "nothing here" from "something broke".** Both arrive as failure.
 2. **The monitor counts ordinary days as failures.** An alert that pages on a normal state teaches people to ignore the alert.
-3. **A real fault hides in that noise.** Same shape, same count.
+3. **A real fault hides in that noise.** It has the same shape.
 
 ## The decision
 
@@ -57,9 +57,9 @@ def classify(request, body):
 
 A complete, runnable version with the baseline test is in [this gist](https://gist.github.com/ericgitangu/876b7ec7cf816d0f7b7e995a93650c75).
 
-The monitor then counts only what is unclassified or uncoded. Everything else is a known answer with a name.
+The monitor then counts only what is unclassified or uncoded.
 
-To stop the pile growing back, a test walks the source for status-0 sites and compares them with a committed baseline. A new site with no code and no catalog entry fails the build. The debt can shrink. It cannot grow.
+To stop the pile growing back, a test walks the source for status-0 sites and compares them with a committed baseline. A new site with no code and no catalog entry fails the build. The baseline can shrink but not grow.
 
 ## Three things that bit
 
@@ -67,11 +67,10 @@ To stop the pile growing back, a test walks the source for status-0 sites and co
 
 **`code` was already taken.** Several endpoints return a one-time code in a field called `code`, and installed builds read it as exactly that. Put a refusal code there and an installed build reads it as the one-time code. On those routes the refusal goes in `error_code`, and the header copies only values from the stable list, so nothing that isn't a stable code reaches the access log through it.
 
-**The version gate could never open.** The plan was to answer normal states with status 1 only for app builds at or above a minimum version, so older builds kept today's behaviour. I built it, tested it and merged it. Then it turned out the installed apps send no version. The gate compared against nothing and stayed shut.
+**The version gate could never open.** The plan was to answer normal states with status 1 only for app builds at or above a minimum version, so older builds kept today's behaviour. I built it, tested it and merged it. The installed apps send no version, so the gate compared against nothing and stayed shut.
 
 It was replaced by a per-route switch: a list of route keys, empty by default. A listed route answers status 1 with the same keys and empty values. An unlisted route answers exactly as before. Both carry the stable code.
 
-A feature flag keyed on a signal you have never seen in your own logs is a wish.
 
 ## The telemetry that saw nothing
 
@@ -81,7 +80,7 @@ It moved into the same output hook as the classifier and now records the envelop
 
 ## Empty is not unreadable
 
-One follow-up shows the pattern in small. The endpoint that lists a user's saved cards treated "this user has no cards" and "the card vault can't be read" alike.
+One follow-up: the endpoint that lists a user's saved cards treated "this user has no cards" and "the card vault can't be read" alike.
 
 - No cards: status 1, an empty list, code `no_results`.
 - Vault unreadable: status 0, code `unavailable`, an honest message instead of the library's raw error text.
@@ -93,15 +92,5 @@ Before changing it I read the client sources to see which keys they read and how
 - The classifier, the catalog, the baseline test, the per-route switch, the telemetry change and the monitor changes are in production. So is the saved-cards split.
 - The switch is per route and off by default. Turning a route on is a config decision made route by route, so I'm not claiming a number here.
 - The next step is built and waiting in a release that is not in production yet: real faults on money paths answer a real 5xx (a store fault is a 503 with a retry hint) instead of 200 with status 0. The request still stops and nothing is written; only the HTTP answer changes. I'm not claiming that one until it ships.
-
-## Takeaways
-
-- Empty is a result. Treat it like one.
-- Normal state, refusal and fault are three different answers. Give each a name a machine can read.
-- Classify at one choke point, then fence it with a baseline so new unnamed failures fail the build.
-- Before you gate on a client signal, check the client actually sends it.
-- Read the client code before you touch a field. `code` meant two things and the apps only knew one.
-
-200 OK with status 0 is Schrödinger's response: you don't know if it's dead until you open the body. Better to write the answer on the box.
 
 *Also on [dev.to](https://dev.to/ericgitangu/http-200-status-0-nothing-wrong-teaching-an-api-to-tell-empty-from-broken-3hh), where the comments are open.*

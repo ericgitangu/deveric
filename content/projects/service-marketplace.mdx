@@ -1,6 +1,6 @@
 ---
 title: Local Service Marketplace
-description: A marketplace experience for discovering services and coordinating fulfillment across customer, provider, and transaction workflows.
+description: A marketplace for discovering services and coordinating fulfillment across customer, provider and transaction workflows.
 date: "2020-05-28"
 url: "#"
 repository: ericgitangu
@@ -9,23 +9,23 @@ published: true
 
 # Context and problem
 
-Commerce and on-demand services often span several legacy systems: a storefront, account and wallet services, fulfillment, and mobile-facing workflows. Replacing the whole platform at once would create unnecessary migration risk and disrupt existing data.
+Commerce and on-demand services often span several legacy systems: a storefront, account and wallet services, fulfillment and mobile-facing workflows. Replacing the whole platform at once would add migration risk and disrupt existing data.
 
 ## Engineering approach
 
-- **A customer-facing marketplace.** The web surface brings discovery and service journeys together with account and transaction workflows.
-- **Incremental service migration.** New API paths can be routed to Rust services while remaining paths continue through legacy services; both generations share their existing data stores during the transition.
-- **Safe cutover mechanics.** Shadow comparisons and staged traffic shifts make behavior observable before a new implementation becomes authoritative, with route-level rollback available.
-- **Asynchronous integration.** Events and queues handle notifications and background work without coupling every client request to downstream processing.
-- **Measured performance work.** Benchmarks compare representative legacy and replacement paths so latency and resource changes can be evaluated rather than assumed.
+- **Customer-facing web surface.** Discovery and service journeys sit alongside account and transaction workflows.
+- **Incremental migration.** New API paths route to Rust services while the rest continue through the legacy services. Both generations share their existing data stores during the transition.
+- **Safe cutover.** Shadow comparisons and staged traffic shifts show behavior before a new implementation becomes authoritative. Routes can be rolled back individually.
+- **Asynchronous integration.** Events and queues handle notifications and background work, so client requests are not coupled to downstream processing.
+- **Measured performance.** Benchmarks compare representative legacy and replacement paths, so latency and resource changes are measured rather than assumed.
 
-## Outcomes and trade-offs
+## Trade-offs
 
-The project establishes a path from a tightly coupled legacy application toward modular services without requiring a risky big-bang data migration. Incremental routing preserves rollback options, while the shared-database approach makes schema compatibility and clear ownership especially important.
+This avoids a big-bang data migration and keeps rollback available. The cost is the shared database: schema compatibility and clear table ownership matter a great deal.
 
 ## Stack
 
-- Next.js 16, React, and TypeScript
+- Next.js 16, React and TypeScript
 - Rust serverless services and a legacy PHP API
-- MySQL, MongoDB, API Gateway, queues, and event-driven processing
-- Docker, Terraform, and performance benchmarks
+- MySQL, MongoDB, API Gateway, queues and event-driven processing
+- Docker, Terraform and performance benchmarks

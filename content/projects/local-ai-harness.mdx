@@ -1,6 +1,6 @@
 ---
 title: Local-First AI Development Harness
-description: A Rust-based task runner for local coding workflows, with pluggable model and storage adapters, verification steps, and explicit budget limits.
+description: A Rust task runner for local coding workflows with pluggable model and storage adapters, verification steps, and explicit budget limits.
 date: "2026-05-26"
 url: "#"
 repository: ericgitangu
@@ -9,19 +9,19 @@ published: true
 
 # Context and problem
 
-AI coding tools can make local work dependent on paid cloud access, opaque model choices, and review steps that are difficult to audit. This developer harness makes local execution the default and treats remote escalation, spending, and verification as explicit workflow decisions.
+AI coding tools tie local work to paid cloud access, opaque model choices, and review steps that are hard to audit. This harness runs locally by default. Remote escalation, spending, and verification are explicit workflow decisions.
 
 ## Engineering approach
 
-- **Ports and adapters.** A synchronous domain core models task graphs, routing, budgets, and session history; async I/O and process execution stay in the runtime and replaceable adapters.
-- **Local-first routing.** Work can use local model servers, with cloud escalation only when configured and within the session's spending limit.
-- **Two distinct quality signals.** A low-confidence/log-probability filter catches incoherent output; a verifier handles plausible but incorrect output. Missing signals degrade to the next configured check rather than being treated as success.
-- **Developer workflow integration.** The CLI and JSON-RPC interface run task DAGs, while local hooks review staged changes and validate commit-message conventions without requiring a hosted API key.
-- **Offline operation.** Core planning and static checks remain usable without network access; model-backed behavior is explicitly dependent on the configured local or remote adapter.
+- **Ports and adapters.** A synchronous domain core models task graphs, routing, budgets, and session history. Async I/O and process execution live in the runtime and replaceable adapters.
+- **Local-first routing.** Work uses local model servers. Cloud escalation happens only when configured and within the session's spending limit.
+- **Two quality signals.** A low-confidence/log-probability filter catches incoherent output. A verifier catches plausible but wrong output. A missing signal falls back to the next configured check and is never treated as success.
+- **Workflow integration.** The CLI and JSON-RPC interface run task DAGs. Local hooks review staged changes and validate commit-message conventions without a hosted API key.
+- **Offline operation.** Planning and static checks work without network access. Model-backed behavior depends on the configured local or remote adapter.
 
-## Outcomes and trade-offs
+## Limits
 
-The current release candidate provides a 21-crate workspace, eight adapter ports with multiple implementations, a task runner, JSON-RPC server, and local commit hooks; its documented test suite contains 102 tests. Live local-model inference and the model-based reviewer remain later roadmap work, so the project distinguishes shipped static checks from planned model review. This keeps the architecture's intended direction separate from verified current behavior.
+The current release candidate is a 21-crate workspace with a documented suite of 102 tests. Live local-model inference and the model-based reviewer are still roadmap items, so only the static checks are shipped today.
 
 ## Stack
 

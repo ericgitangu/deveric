@@ -9,18 +9,18 @@ published: true
 
 # Context and problem
 
-Providers need a direct way to maintain their account and complete work-related tasks without routing every update through an internal operations team. The portal makes those workflows accessible from a mobile device while preserving the platform's existing identity and service rules.
+Providers need to maintain their accounts and complete work-related tasks without routing every update through an internal operations team. The portal makes those workflows available on a mobile device and keeps the platform's existing identity and service rules.
 
 ## Engineering approach
 
-- **Self-service account workflows.** Providers can review earnings and trip history, maintain required documents, configure payouts, and manage account-related tasks.
-- **A dedicated application surface.** The portal keeps provider workflows separate from customer and staff screens while integrating with the shared API.
-- **Static hosting with client-side data.** A Next.js static export is served under a stable path; the authenticated browser client communicates with the backend-for-frontend for mutations and account state.
-- **Mobile-first interaction.** Responsive layouts and address/map components support common tasks on smaller screens.
+- **Self-service account workflows.** Providers review earnings and trip history, maintain required documents, and configure payouts.
+- **Separate surface.** Provider workflows are kept apart from customer and staff screens and use the shared API.
+- **Static hosting, client-side data.** A Next.js static export is served under a stable path. The authenticated browser client talks to the backend-for-frontend for mutations and account state.
+- **Mobile-first.** Responsive layouts and address/map components support common tasks on small screens.
 
-## Outcomes and trade-offs
+## Trade-offs
 
-The portal reduces reliance on staff-mediated account updates and provides a consistent home for provider operations. Because the application is statically hosted, route prefixes and API configuration are explicit rather than inferred from a server-rendered runtime.
+Static hosting means route prefixes and API configuration are set explicitly. A server-rendered runtime would have inferred them.
 
 ## Stack
 

@@ -1,6 +1,6 @@
 ---
 title: Material Cut Planning and Quoting
-description: A workshop tool that converts material cut lists into optimized layouts, priced quotes, and printable plans.
+description: A workshop tool that turns material cut lists into optimized layouts, priced quotes and printable plans.
 date: "2026-09-24"
 url: "#"
 repository: ericgitangu
@@ -9,24 +9,24 @@ published: true
 
 # Context and problem
 
-Workshop orders often arrive as handwritten lists or messages that must be re-entered, manually laid out, and priced by whoever is on shift. That makes quoting slow, creates avoidable transcription errors, and can waste material.
+Workshop orders often arrive as handwritten lists or messages that someone must re-enter, lay out by hand and price. Quoting is slow, transcription errors creep in, and material gets wasted.
 
 ## Engineering approach
 
-- **A customer-to-workshop workflow.** Each workshop can share an order link. Customers enter dimensions directly or upload a photo/PDF; image extraction creates draft rows that staff confirm before a job is created.
-- **Plans that reflect the saw.** The optimizer accounts for blade kerf and grain direction, places cuts on available boards, and tracks reusable offcuts rather than treating every remainder as waste.
-- **Quotes derived from the plan.** Material, cutting, and edging prices are applied to the same layout that produces the printable cutting plan, keeping the estimate and fulfilment instructions consistent.
+- **Customer to workshop.** Each workshop can share an order link. Customers enter dimensions directly or upload a photo or PDF. Image extraction creates draft rows that staff confirm before a job is created.
+- **Plans that reflect the saw.** The optimizer accounts for blade kerf and grain direction, places cuts on available boards and tracks reusable offcuts instead of treating every remainder as waste.
+- **Quotes derived from the plan.** Material, cutting and edging prices apply to the same layout that produces the printable cutting plan, so the estimate and the cutting instructions agree.
 - **Operational safeguards.** Idempotency keys make retries safe, workers claim jobs without duplicate processing, invoice numbers are allocated transactionally, and uploads are validated by file content.
-- **Human control at the boundary.** AI assists with reading documents but does not approve a quote or create a priced job without staff confirmation.
+- **Human control.** AI reads documents but never approves a quote or creates a priced job without staff confirmation. Uncertain extraction is surfaced for review rather than silently changing a cut list or price.
 
-## Outcomes and trade-offs
+## Limits
 
-The prototype connects intake, optimization, quoting, and job follow-up in one workflow, replacing manual re-entry with a repeatable process. Sample data is used; payment processing remains in a sandbox and the production deposit flow is not enabled. The key trade-off is deliberate: uncertain extraction is surfaced for review rather than being allowed to silently change a cut list or price.
+This is a prototype running on sample data. Payment processing is sandboxed and the production deposit flow is not enabled.
 
 ## Stack
 
-- Next.js 15, React 19, and strict TypeScript
-- Supabase PostgreSQL, row-level security, and Supabase Storage
-- Zod validation, PDF generation, and image-assisted extraction
+- Next.js 15, React 19 and strict TypeScript
+- Supabase PostgreSQL, row-level security and Supabase Storage
+- Zod validation, PDF generation and image-assisted extraction
 - Vitest and PostgreSQL integration tests
-- Vercel deployment
+- Vercel

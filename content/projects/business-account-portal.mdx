@@ -9,18 +9,18 @@ published: true
 
 # Context and problem
 
-Organizations coordinating employee travel need more than a personal rider account: they need policy-aware controls, shared account administration, and visibility into the trips and payments they authorize.
+Organizations coordinating employee travel need more than a personal rider account. They need policy-aware controls, shared account administration, and visibility into the trips and payments they authorize.
 
 ## Engineering approach
 
-- **Organization-focused workflows.** The portal supports business profile management, employee mobility budgets, trip authorization, payout setup, and dispatch coordination.
-- **A focused client over a shared service API.** The application stays separate from internal operations while using the platform's common backend-for-frontend for identity and data mutations.
-- **Static application delivery.** Next.js exports static assets under a configurable application path, allowing the portal to share infrastructure without requiring a separate Node server.
-- **Map and payment integrations.** Dispatch and route views combine map-based location context with self-service payment setup, while account operations remain behind authenticated API calls.
+- **Organization workflows.** Business profile management, employee mobility budgets, trip authorization, payout setup, and dispatch coordination.
+- **Client over a shared API.** The application stays separate from internal operations and uses the platform's backend-for-frontend for identity and data mutations.
+- **Static delivery.** Next.js exports static assets under a configurable application path, so the portal shares infrastructure without its own Node server.
+- **Map and payment integrations.** Dispatch and route views combine map-based location context with self-service payment setup. Account operations stay behind authenticated API calls.
 
-## Outcomes and trade-offs
+## Trade-offs
 
-The portal gives organizations one place to manage their service relationship without mixing business-account tasks into the consumer or operator interface. Static export keeps hosting simple, but requires careful base-path configuration and a stable backend contract.
+Business-account tasks stay out of the consumer and operator interfaces. Static export keeps hosting simple but needs careful base-path configuration and a stable backend contract.
 
 ## Stack
 
