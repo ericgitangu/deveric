@@ -1,4 +1,4 @@
-import { ImageResponse } from "next/server";
+import { ImageResponse } from "next/og";
 import { allProjects } from "contentlayer/generated";
 
 // Per-project share card (WhatsApp/LinkedIn/X/Slack previews). Defining it in
@@ -12,10 +12,12 @@ export function generateStaticParams() {
 	return allProjects.filter((p) => p.published).map((p) => ({ slug: p.slug }));
 }
 
-export default function ProjectOpengraphImage({
+// Next 15: params is a Promise in opengraph-image too.
+export default async function ProjectOpengraphImage({
 	params,
-}: { params: { slug: string } }) {
-	const project = allProjects.find((p) => p.slug === params.slug);
+}: { params: Promise<{ slug: string }> }) {
+	const { slug } = await params;
+	const project = allProjects.find((p) => p.slug === slug);
 	const title = project?.title ?? "Projects";
 	const description = project?.description ?? "";
 

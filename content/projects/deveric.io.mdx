@@ -1,6 +1,6 @@
 ---
 title: developer.ericgitangu.com
-description: Personal portfolio and technical showcase. Next.js 13 App Router with site-wide ⌘K search (instant keyword results plus semantic results from Neon Postgres + pgvector and a self-hosted embedding model), paginated projects and blog, Contentlayer MDX, Upstash Redis view counting and Snake leaderboard, an 82-certification carousel, a curated Dev Tip carousel, a vCard business card with QR code, a PWA, and Vercel Web Analytics plus Speed Insights.
+description: Personal portfolio and technical showcase. Next.js 15 App Router with site-wide ⌘K search (instant keyword results plus semantic results from Neon Postgres + pgvector and a self-hosted embedding model), paginated projects and blog, Contentlayer MDX, Upstash Redis view counting and Snake leaderboard, an 82-certification carousel, a curated Dev Tip carousel, a vCard business card with QR code, a PWA, and Vercel Web Analytics plus Speed Insights.
 repository: ericgitangu/deveric
 url: https://developer.ericgitangu.com/
 date: 2023-05-11
@@ -68,7 +68,7 @@ The listing is paginated. Page 1 keeps the featured layout, and `/projects/page/
 
 # SEO and structured data
 
-`app/lib/structured-data.ts` (226 lines) generates Schema.org JSON-LD for every page type: `Person`, `WebSite`, `ProfilePage`, `BreadcrumbList`, `ItemList` (projects and blog), `BlogPosting` and `AboutPage`. It's injected as `<script type="application/ld+json">` in the layouts and pages, with no third-party SEO library. Og/twitter `<meta>` tags are per page via Next.js 13 metadata, and every route sets its own canonical. Share cards are generated `opengraph-image` routes. The sitemap is rendered per request so its URLs match the serving host. Hosts other than developer.ericgitangu.com (such as `*.vercel.app` aliases) send `X-Robots-Tag: noindex`.
+`app/lib/structured-data.ts` (226 lines) generates Schema.org JSON-LD for every page type: `Person`, `WebSite`, `ProfilePage`, `BreadcrumbList`, `ItemList` (projects and blog), `BlogPosting` and `AboutPage`. It's injected as `<script type="application/ld+json">` in the layouts and pages, with no third-party SEO library. Og/twitter `<meta>` tags are per page via Next.js 15 metadata, and every route sets its own canonical. Share cards are generated `opengraph-image` routes. The sitemap is rendered per request so its URLs match the serving host. Hosts other than developer.ericgitangu.com (such as `*.vercel.app` aliases) send `X-Robots-Tag: noindex`.
 
 # Search — instant keyword results, then results by meaning
 
@@ -87,4 +87,4 @@ Vercel Web Analytics counts pageviews and Speed Insights collects Core Web Vital
 
 # Stack
 
-Next.js 13 App Router · TypeScript · Tailwind CSS · Contentlayer · Upstash Redis · Neon Postgres + pgvector · MiniSearch · onnxruntime-web + Tokenizers.js (bge-small-en-v1.5) · Framer Motion · qrcode.react · react-swipeable · sharp · @vercel/analytics + @vercel/speed-insights · Vercel · Rome formatter · Rehype + Remark plugins · Inter + CalSans fonts
+Next.js 15 App Router · TypeScript · Tailwind CSS · Contentlayer · Upstash Redis · Neon Postgres + pgvector · MiniSearch · onnxruntime-web + Tokenizers.js (bge-small-en-v1.5) · Framer Motion · qrcode.react · react-swipeable · sharp · @vercel/analytics + @vercel/speed-insights · Vercel · Rome formatter · Rehype + Remark plugins · Inter + CalSans fonts

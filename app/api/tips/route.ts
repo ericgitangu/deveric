@@ -4,6 +4,11 @@ import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 
+// Next 15 no longer caches GET route handlers by default. tips.json ships with
+// the build, so keep this prerendered (static, as on Next 13) instead of a
+// function invocation per request.
+export const dynamic = "force-static";
+
 export async function GET() {
 	try {
 		// Construct the absolute path to tips.json
