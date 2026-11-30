@@ -103,7 +103,11 @@ export async function GET(request: NextRequest) {
 	// Only projects and posts are embedded; fixed pages are lexical-only.
 	if (type === "page") return reply({ semantic: true, results: [] }, 200, true);
 
-	const ip = request.ip ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+	// Next 15 removed NextRequest.ip; Vercel puts the client address in x-real-ip.
+	const ip =
+		request.headers.get("x-real-ip") ??
+		request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+		"unknown";
 	if (await overLimit(ip)) return reply(off("rate_limited"), 429);
 
 	try {

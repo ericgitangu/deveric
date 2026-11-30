@@ -1,24 +1,26 @@
-import { withContentlayer } from "next-contentlayer";
+// contentlayer2 is the maintained fork of Contentlayer; next-contentlayer
+// 0.3.3 only accepts Next 12 or 13.
+import { withContentlayer } from "next-contentlayer2";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
 	pageExtensions: ["js", "jsx", "ts", "tsx", "md", "mdx"],
 	experimental: {
-		// `appDir: true` was required pre-13.4; it's the default in 13.4+ and
-		// removed entirely in 14. Drop it before the next major upgrade.
 		mdxRs: true,
-		// Site search's self-hosted embedder (app/lib/search/embedder.mjs):
-		// load these from node_modules at runtime instead of bundling them.
-		serverComponentsExternalPackages: ["onnxruntime-web", "@huggingface/tokenizers"],
-		// The model and the copied WASM runtime live in .search-model/ (written
-		// by scripts/fetch-search-model.mjs). The tracer already follows the
-		// embedder's literal path there (observed in `vercel build` output);
-		// this include is belt and braces. Globs into node_modules did NOT take
-		// effect here (pnpm symlinks), which is why the runtime is copied.
-		outputFileTracingIncludes: {
-			"/api/search": ["./.search-model/**/*"],
-			"/api/search/route": ["./.search-model/**/*"],
-		},
+	},
+	// Site search's self-hosted embedder (app/lib/search/embedder.mjs):
+	// load these from node_modules at runtime instead of bundling them.
+	// (Next 15 renamed experimental.serverComponentsExternalPackages.)
+	serverExternalPackages: ["onnxruntime-web", "@huggingface/tokenizers"],
+	// The model and the copied WASM runtime live in .search-model/ (written
+	// by scripts/fetch-search-model.mjs). The tracer already follows the
+	// embedder's literal path there (observed in `vercel build` output);
+	// this include is belt and braces. Globs into node_modules did NOT take
+	// effect here (pnpm symlinks), which is why the runtime is copied.
+	// (Top-level since Next 15; it was under experimental in 13.)
+	outputFileTracingIncludes: {
+		"/api/search": ["./.search-model/**/*"],
+		"/api/search/route": ["./.search-model/**/*"],
 	},
 	async redirects() {
 		return [
