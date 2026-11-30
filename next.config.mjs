@@ -1,4 +1,6 @@
-import { withContentlayer } from "next-contentlayer";
+// contentlayer2 is the maintained fork of Contentlayer; next-contentlayer
+// 0.3.3 only accepts Next 12 or 13.
+import { withContentlayer } from "next-contentlayer2";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

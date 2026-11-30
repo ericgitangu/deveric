@@ -1,94 +1,92 @@
-# Dependabot triage, 30 Nov 2026
+# Dependabot triage and upgrade, 30 Nov 2026
 
-Branch `fix/security-alerts-2026-11-30`, based on `main` at `7e53ca0`.
+Branch `fix/security-alerts-2026-11-30`, based on `main` at `7e53ca0`, which is what production served when this started (`dpl_DoqLjMTEUKBLsNBzmeSaPGUyiRMw`).
 
 The push of `7e53ca0` reported 147 alerts. The API listed 153 open alerts when this triage ran: 8 critical, 75 high, 59 moderate and 11 low. Dependabot raises an alert on a direct dependency twice, once for `package.json` and once for `pnpm-lock.yaml`. That is why `next` shows 68 alerts for 34 advisories.
 
-**Result: 71 of the 153 alerts are fixed on this branch** (2 critical, 43 high, 23 moderate, 3 low). The 82 still open are `next` (68) and 14 alerts on build-time packages whose fix falls outside the range their parent declares. Every one of them is listed below with its reason.
+**Result: 150 of the 153 alerts are fixed**: all 8 critical, 73 of 75 high, 58 of 59 moderate and all 11 low. The 3 still open sit in contentlayer2's build-time telemetry and field validation; see "Still open".
 
 "Fixed" means that no version in the new `pnpm-lock.yaml` falls inside the advisory's vulnerable range. The same check run on the old lockfile matches all 153 alerts. Dependabot itself re-evaluates only after a push.
 
 ## What runs where
 
-Dependabot marks everything under `dependencies` as "runtime". The real reach was measured on `pnpm build` output:
+Dependabot marks everything under `dependencies` as "runtime". The real reach was measured on `pnpm build` output.
 
-- **Serverless functions.** Vercel builds each function from `.next/next-minimal-server.js.nft.json` plus the route's own trace (`@vercel/next` `server-build.ts`, used for Next >= 13.5.4). Across all 26 traces, the only flagged packages were `next`'s own `postcss` 8.4.31, with its `nanoid` 3.3.6 and `source-map-js` 1.0.2. `sharp` appears only in `next-server.js.nft.json`, which is the self-hosted `next start` path.
-- **Bundled chunks.** `.next/server` and `.next/static` contain no signature strings from js-yaml, toml, zod, protobufjs, grpc-js, the OpenTelemetry Jaeger propagator, lodash, minimatch, picomatch or brace-expansion.
-- **Client.** `@babel/runtime` reaches the browser through `@emotion/react`.
-- **Build only.** contentlayer 0.3.3 pulls in protobufjs, grpc-js, OpenTelemetry, js-yaml, toml, zod, uuid, esbuild and micromatch, and runs them while generating content from this repo's own MDX. Tailwind, autoprefixer and browserslist run in the CSS build.
-- **Unused.** `redirects` was added in `acf4703` (May 2023) and is imported nowhere. The site's redirects live in `next.config.mjs`.
+- **Serverless functions.** Vercel builds each function from `next-minimal-server.js.nft.json` plus the route's own trace (`@vercel/next` `server-build.ts`, used for Next >= 13.5.4).
+  - On Next 13.5.11, the only flagged packages traced there were `next`'s own postcss 8.4.31, with nanoid and source-map-js.
+  - On Next 15.5.29, no flagged package is traced into any function.
+  - `sharp` appears only in `next-server.js.nft.json`, the self-hosted `next start` path.
+- **Client.** `@babel/runtime` reaches the browser through emotion and MUI.
+- **Build only.** Contentlayer, with its OpenTelemetry, gRPC, protobuf, YAML, TOML and zod dependencies, plus Tailwind, autoprefixer and browserslist.
+- **Unused.** `redirects` (added in `acf4703`, May 2023) and `react-wrap-balancer` are imported nowhere. Both are removed.
 
-## Fixed
+## What changed
 
-| Package | Change | Alerts closed | Where it runs |
-|---|---|---|---|
-| sharp | `^0.34.5` → `^0.35.5` (locked 0.35.5) | 6 high | self-hosted image optimizer |
-| postcss | override `^8.5.23` (next pins 8.4.31); devDependency spec to `^8.5.23` | 2 high, 3 moderate | traced into functions |
-| nanoid | override `^3.3.18` | 3 high, 1 moderate | traced into functions (via postcss) |
-| source-map-js | override `^1.2.2` | 1 high | traced into functions (via postcss) |
-| @babel/runtime | override `^7.26.10` | 1 moderate | client (emotion) |
-| redirects | removed (unused) | lodash 1 high + 1 moderate, merge 2 high, path-to-regexp 3 high | nowhere |
-| protobufjs, @protobufjs/utf8 | override `^7.6.3` → 7.6.6 | 2 critical, 5 high, 6 moderate | contentlayer telemetry |
-| @grpc/grpc-js | override `^1.13.6` → 1.14.7 | 3 high, 1 moderate, 1 low | contentlayer telemetry |
-| js-yaml | `gray-matter>js-yaml ^3.15.2`, `remark-mdx-frontmatter>js-yaml ^4.3.2` | 6 high, 4 moderate | frontmatter parsing |
-| minimatch, brace-expansion, braces, micromatch, picomatch | overrides on the same major line | 10 high, 4 moderate, 1 low | globbing in contentlayer and tailwind |
-| browserslist | override `^4.28.7` → 4.29.6 | 1 high | autoprefixer |
-| zod | override `^3.22.3` → 3.25.76 | 1 moderate | contentlayer config validation |
-| yaml | `cosmiconfig>yaml`, `@contentlayer/source-files>yaml` `^1.10.3` | 1 moderate | config loading |
-| diff | override `^5.2.2` | 1 low | uvu (contentlayer) |
-
-Every override stays inside the range its parent already declares; the overrides only move the lockfile. The lockfile was resolved with `--config.minimumReleaseAge=10080` (7 days), so no package was taken in the week it was published. For example, postcss resolved to 8.5.33, not the 3-day-old 8.5.34.
-
-## Deferred
-
-### next 13.5.11: 68 alerts (6 critical, 24 high, 30 moderate, 8 low)
-
-None of these has a fix on 13.x. The 2024 and 2025 advisories are fixed in 14.2.35. Every 2026 advisory needs 15.5.x, and all 68 need **15.5.29**. That is a major upgrade, and `next-contentlayer@0.3.3` blocks it: its peer range is `next ^12 || ^13`. Upgrading means moving to the maintained fork `next-contentlayer2` (peer range `next >=12`) or another MDX pipeline, and working through the Next 15 App Router changes. It is a separate decision, and it is the same change as Dependabot PR #10 (`next` → 15.5.29).
-
-How the critical and high advisories apply to this deployment:
-
-| Advisory | This deployment |
+| Commit | Change |
 |---|---|
-| CVE-2026-75604: RCE on Windows-hosted servers (critical) | Vercel functions run on Linux. Not applicable. |
-| GHSA-2xp9-vwfh-vxw4: libheif RCE via AVIF in Image Optimization (critical) | The bug is in sharp's libheif, fixed in sharp 0.35.4 (GHSA-rgj7-g3m4-5g8c). This branch ships 0.35.5. On Vercel, sharp is not in the function trace, and Vercel documents that its own image service serves `/_next/image` (documented behavior, not observed here). |
-| GHSA-2464-fhr4-w9xw: librsvg RCE via SVG in Image Optimization (critical) | The advisory's own workaround is sharp >= 0.35.5, which this branch applies. Next 13.5.11 also refuses SVG before it reaches sharp unless `images.dangerouslyAllowSVG` is set, and it is not. There are no `images.remotePatterns`, so only local files can be requested. |
-| Server Components DoS family (GHSA-h25m-26qc-wcjf, -q4gf-8mx6-v5v3, -8h8q-6873-q5fj, -mwv6-3258-q52c, -5j59-xgg2-r9c4) | **Reachable.** Every App Router page can take a crafted request. The impact is CPU time and invocations, not data. This is the main reason to schedule the upgrade. |
-| Server Actions DoS and SSRF (CVE-2026-64641, CVE-2026-94482, CVE-2024-34351) | The app defines no server actions (no `"use server"` anywhere). Whether the action-request parser can still be reached without any actions was not tested. |
-| Middleware and authorization bypasses (CVE-2024-51479, CVE-2026-44573) | There is no `middleware.ts` and no i18n config. Not applicable. |
-| Rewrites SSRF (CVE-2026-64645) | `next.config.mjs` has no rewrites. Not applicable. |
-| WebSocket upgrade SSRF (CVE-2026-44578) | The app uses no WebSockets. Exposure on Vercel was not tested. |
+| `872043a` | sharp `^0.35.5`; overrides for postcss, nanoid, source-map-js and @babel/runtime |
+| `cdb7602` | `redirects` removed; same-major overrides for the build-time transitives |
+| `14614d7` | Next 13.5.11 → 15.5.29 with React 19.3, plus framer-motion 11, lucide-react 0.577, TypeScript 5.9 and the code changes Next 15 requires |
+| final commit | contentlayer → contentlayer2 0.5.8 (MDX 3), remark-gfm 4, esbuild 0.25, overrides pruned, `pnpm-workspace.yaml`, this note |
 
-Moderate and low `next` advisories include cache confusion and poisoning, Image Optimizer DoS and disk growth, `beforeInteractive` and CSP-nonce XSS (neither is used here), request smuggling in rewrites (no rewrites) and dev-server origin checks (not in production). They are cleared by the same upgrade.
+Fixed, by package (alert counts):
 
-### Build-only packages whose fix is outside the declared range
-
-All of these come in through contentlayer 0.3.3, whose last release was in 2023, or through the CSS toolchain. They run only during `pnpm build`, on MDX and config files in this repository. Reaching them would take a malicious commit, which already means arbitrary code execution at build time. **Risk: low.**
-
-| Package (locked) | Alerts open | Fix needs | Why it is not overridden |
+| Package | Now | Alerts | How |
 |---|---|---|---|
-| toml 3.0.0 | 6 high | 4.1.2 / 5.0.1 | `remark-mdx-frontmatter@1.1.1` declares `^3.0.0`, and no content in this repo uses TOML frontmatter, so the build would not exercise a forced major. |
-| zod 3.25.76 | 1 high (GHSA-mrhx-c7xc-m3w5) | 4.6.6 | contentlayer is written against zod 3. The moderate alert is fixed. |
-| @opentelemetry/propagator-jaeger 1.14.0 | 1 high | 2.9.0 | Exact pin from `@opentelemetry/sdk-trace-node@1.14.0`. The propagator parses incoming trace headers, and contentlayer runs no server. |
-| @opentelemetry/core 1.13/1.14 | 1 moderate | 2.8.0 | Same OpenTelemetry 1.x tree. |
-| uuid 8.3.2 | 1 moderate | 11.1.1 | `mdx-bundler` declares `^8.3.2`. Only affects v3/v5/v6 with a caller-supplied buffer. |
-| estree-util-value-to-estree 1.3.0 | 1 moderate | 3.3.3 | `remark-mdx-frontmatter` declares `^1.0.0`. |
-| esbuild 0.17.0 (direct) | 2 moderate | 0.25.0 | Affects esbuild's dev server, which is never started here. `mdx-bundler@9.2.1` and contentlayer are built against 0.17. |
-| postcss-selector-parser 6.0.10 | 1 moderate | 6.1.5 | `@tailwindcss/typography@0.5.9` pins `6.0.10` exactly. Only parses this repo's CSS. |
+| next | 15.5.29 | 6 critical, 24 high, 30 moderate, 8 low | upgrade (needs React 19) |
+| sharp | 0.35.5 | 6 high | direct bump |
+| protobufjs, @protobufjs/utf8 | 7.6.6, 1.1.2 | 2 critical, 5 high, 6 moderate | override `^7.6.3` |
+| js-yaml | 3.15.2 | 6 high, 4 moderate | `gray-matter>js-yaml ^3.15.2` (the 4.x copy left with contentlayer 0.3) |
+| toml | 5.0.1 | 6 high | override `^5.0.1` (forced major, see Verification) |
+| brace-expansion, minimatch, braces, micromatch, picomatch | 1.1.22, 3.1.5, 3.0.3, 4.0.8, 2.3.2 | 10 high, 4 moderate, 1 low | same-major overrides |
+| lodash, merge, path-to-regexp | removed | 6 high, 1 moderate | `redirects` removed |
+| @grpc/grpc-js | 1.14.7 | 3 high, 1 moderate, 1 low | override `^1.13.6` |
+| nanoid, source-map-js, postcss | 3.3.20, 1.2.4, 8.5.33 | 6 high, 4 moderate | overrides (next 15 still pins postcss 8.4.31) |
+| browserslist | 4.29.6 | 1 high | override |
+| esbuild | 0.25.12 | 2 moderate | direct bump, possible once on contentlayer2 |
+| estree-util-value-to-estree | 3.5.0 | 1 moderate | via remark-mdx-frontmatter 4 (contentlayer2) |
+| uuid | 11.1.1 | 1 moderate | override `^11.1.1` (forced major) |
+| postcss-selector-parser | 6.1.6 | 1 moderate | override `^6.1.5` (typography pins 6.0.10 exactly) |
+| zod, yaml, @babel/runtime, diff | 3.25.76, 1.10.3, 7.29.15, removed | 4 moderate, 1 low | contentlayer2 range, overrides, MDX 3 drops uvu/diff |
 
-Moving off contentlayer 0.3.3, which the Next upgrade requires anyway, clears most of this table.
+Overrides kept in `package.json` are the ones where some parent still declares a range that admits a vulnerable version. Four were pruned after the contentlayer2 move: `remark-mdx-frontmatter>js-yaml`, `@contentlayer/source-files>yaml`, `zod` and `diff`. `@opentelemetry/api ~1.9.0` is new: contentlayer2 wants `^1.9.0`, its OTel 1.30 SDK packages want `<1.10`, and this puts them on one version with no unmet peers.
+
+## Still open (3, build-only)
+
+| Package (locked) | Alert | Fix needs | Why not now | Risk |
+|---|---|---|---|---|
+| zod 3.25.76 | GHSA-mrhx-c7xc-m3w5 (high): memory exhaustion validating oversized constrained collections | zod 4.6.6 | contentlayer2 0.5.8 builds its field codecs at import time with single-argument `zod.record(zod.any())`, which zod 4 removed (zod v4 changelog, "drops single argument usage"). | Low: validates this repo's own frontmatter at build time. |
+| @opentelemetry/propagator-jaeger 1.30.1 | GHSA-45rx-2jwx-cxfr (high): DoS in `JaegerPropagator` via crafted trace headers | 2.9.0 | OTel 2.x would have to replace contentlayer2's whole 1.30 SDK. | Low: the propagator parses incoming request headers, and contentlayer runs no server. |
+| @opentelemetry/core 1.30.1 | GHSA-8988-4f7v-96qf (moderate): unbounded baggage allocation | 2.8.0 | Same OTel 1.x tree. | Low: same reason. |
+
+All three clear when contentlayer2 moves to zod 4 and OTel 2, or when the content pipeline moves off Contentlayer.
 
 ## Verification
 
-- **Builds.** `pnpm build` (with network to huggingface.co for the search model) passed on the baseline, after the runtime group and after the build-time group, the last time from an empty `.next` and `.contentlayer`. Each run generated 74 documents, and the route table matched the baseline's line for line.
-- **Content.** contentlayer output generated with the old lockfile and with the new one has identical data in all 77 JSON files: titles, dates, tags, slugs and every other frontmatter field. The compiled MDX `body.code` strings differ, but they differ just as much between two runs with the same lockfile. esbuild's minifier picks different identifier names each run.
-- **sharp under Next 13.5.11** (`next start`). `/_next/image?url=/ericgitangu.jpeg&w=256` returned a 200 WebP of 8,318 bytes (the source is 38,382 bytes), and the repeat request was a cache HIT. The JPEG fallback worked. Next never printed its "sharp is missing" warning. sharp 0.35's breaking changes (Node >= 20.9, removed `failOnError`, `paletteBitDepth` and sharpen properties) do not touch the API Next 13.5 calls. The Vercel project runs Node 24.x.
-- **Smoke test** (`next start`). These all returned 200: `/`, `/about`, `/blog`, `/projects`, `/projects/page/2`, a blog post, a project page and its OG image, `/opengraph-image`, `/sitemap.xml`, `/robots.txt`, `/blog/rss.xml`, `/search-index.json` and `/api/tips`. Redirects such as `/projects/vishnu` returned 308. `/api/search` returned `not_configured`, as expected without the Neon env; this branch does not touch the semantic-search dependencies.
-- **Not verified.** A Vercel preview deployment of this branch: nothing was pushed or deployed.
+Everything below was observed, not inferred.
+
+- **Builds.** `pnpm build`, with network to huggingface.co for the search model, passed after every step and from an empty `.next` and `.contentlayer` each time. 74 documents were generated each time.
+- **Route render modes on Next 15** match the Next 13 build. `/api/tips` and `/blog/rss.xml` are kept prerendered with `dynamic = "force-static"`, since Next 15 stopped caching GET route handlers by default. `/projects/[slug]/opengraph-image` is now prerendered too; it used to render per request.
+- **Rendered content.** For all 71 blog and project pages in production's sitemap, the rendered MDX body, HTTP status, `<title>` and meta description were compared between production (Next 13, contentlayer 0.3, MDX 2) and local `next start` builds. They were identical on Next 15 with contentlayer 0.3, on Next 15 with contentlayer2 and MDX 3, and after the forced-major overrides. The bodies included 20 pages with highlighted code, 7 with GFM tables and 71 with heading anchors.
+- **Generated data and CSS.** The data in all 77 contentlayer JSON files is identical (compiled MDX code differs run to run from minifier naming, even with the same lockfile). The compiled CSS is byte-identical before and after `postcss-selector-parser` 6.1.6.
+- **toml 5.** No content here uses TOML (`+++`) frontmatter, so the build never runs that path. A diagnostic compile through the installed `remark-mdx-frontmatter` 4 with toml 5.0.1 parsed TOML frontmatter (strings, arrays, tables) correctly.
+- **Smoke test** (`next start`). Every page, feed, sitemap, robots, `/api/tips`, `/search-index.json` and both OG images returned 200. Redirects returned 308, and unknown slugs and pages 404. `theme-color` is still emitted (moved to the `viewport` export). `sitemap.xml` and `robots.txt` still use the serving host. sharp 0.35.5 served WebP through `/_next/image`.
+- **Browser** (built-in browser, local build). `/`, `/certifications`, `/projects/agent-plane`, `/fun`, `/about` and `/contact` hydrated with no React or hydration warnings; `window.next.version` was 15.5.29. The only failed requests were `/_vercel/insights` and `/_vercel/speed-insights`, which exist only on Vercel. The ⌘K palette opened and returned 18 grouped, highlighted results with a preview.
+- **Search model.** All 5 model and WASM-runtime files are traced into `/api/search` after `outputFileTracingIncludes` moved to the top level. Semantic results need the Neon env, so they are checked on the Vercel preview.
+- **Supply chain.** Every new version was resolved under `minimumReleaseAge` of 7 days. That rule now lives in `pnpm-workspace.yaml`, and `pnpm config get minimumReleaseAge` returns 10080 from it.
+
+## Behaviour changes to know
+
+- **First-load JS** grows from 80.7 to 102 kB shared. That is the React 19 + Next 15 runtime.
+- **Project share cards** are prerendered at build time. Satori logs "Failed to load dynamic font for ⌘" for the `deveric.io` card, the same fallback-font miss the per-request render had on Next 13.
+- **Client IP:** `NextRequest.ip` no longer exists. `/api/search` rate limiting and `/api/incr` dedupe now read `x-real-ip`, then the first `x-forwarded-for` hop.
+- **Self-descriptions:** README and the `deveric.io` project write-up now say Next.js 15. ADR 0001 keeps "Next.js 13.5", the context when that decision was made.
 
 ## Debt and follow-ups
 
-- **Next 13 → 15.5.29** and **contentlayer → contentlayer2**. Large and separate; see above. Until then, the Server Components DoS advisories are reachable in production.
-- **The overrides are pins on transitive dependencies.** Remove each one when its parent is upgraded, or it will hide the parent's real range. Several, such as protobufjs, grpc-js and js-yaml, disappear with contentlayer.
-- **`minimumReleaseAge` was used only for this resolution.** It is not stored in the repo, so later installs and Dependabot updates do not apply it. Persisting it is a separate decision.
-- **Dependabot PRs.** #8 (sharp 0.35.5), #9 (zod 3.25.76), #11 (protobufjs 7.6.6) and #12 (brace-expansion 1.1.22) are covered by this branch and can be closed once it merges. #10 (next 15.5.29) is the upgrade above.
+- **Remaining overrides are pins on transitive dependencies.** Remove each when its parent's own range excludes the vulnerable versions. toml, uuid and postcss-selector-parser are forced past their parents' declared majors, so revisit those first when contentlayer2, mdx-bundler or @tailwindcss/typography release.
+- **contentlayer2 0.5.8 dates from May 2025.** If it stalls, moving the MDX pipeline off Contentlayer closes the last 3 alerts.
+- **`pages/api/incr.ts` has an older bug.** When the dedupe key already exists it builds a 202 response but does not return it, so repeat views still increment. Not changed here.
+- **`minimumReleaseAge` is now repo policy.** An urgent security release younger than 7 days needs a `minimumReleaseAgeExclude` entry.
+- **Dependabot PRs** #8 (sharp), #9 (zod), #10 (next 15.5.29), #11 (protobufjs) and #12 (brace-expansion) are covered by this branch.
 - **sharp 0.35.6** came out on 28 Nov 2026, two days before this triage (memory-leak fixes, libvips 1.3.5). It was skipped for being that new; take it in the next routine update.
