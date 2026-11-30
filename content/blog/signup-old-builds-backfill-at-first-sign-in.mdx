@@ -1,0 +1,81 @@
+---
+published: true
+title: "Old app, new rules, zero sign-ups: a backfill at first sign-in | Eric Gitangu"
+description: "Eric Gitangu on a sign-up flow that quietly stopped working for older mobile builds after the rules tightened: how I found it, why the API still answers 200, and the backfill at first sign-in that lets old clients in without letting weak passwords through."
+date: "2026-11-30"
+tags: ["Eric Gitangu", "API design", "backward compatibility", "authentication", "observability"]
+---
+
+I'm Eric Gitangu. I work on a mobility/fintech platform. This week's problem had no stack trace to chase. People just stopped becoming users.
+
+## The symptom: a flat line
+
+Sign-ups from the mobile app had gone quiet. Not low. Quiet. Nothing was crashing, because nothing was erroring. Every request got an answer.
+
+The answer was the problem. Two rules had tightened on the server over time: a stronger password policy, and a required "I accept the terms" field on sign-up. Newer app builds send both. Older builds that are still installed send neither: a shorter password and no acceptance field.
+
+So an old build would post a sign-up, get back HTTP 200 with a body saying the password was too weak, show that, and let the user try again. They tried again with the same password, because the app can't tell them anything new. Then they gave up. My stand-up note for that day said it plainly: no new app account had been created for over a week, and the cause was older builds failing the password and terms checks.
+
+## Why not just loosen the rules
+
+Because the rules were right. A weak password is a real risk, and the terms are there for a reason. Dropping them for everyone would fix the graph and break the promise.
+
+Why not force an upgrade? Because the fix for the old builds can't come from the server. All I control is what the API answers.
+
+## The decision: relax the door, not the room
+
+The rule I settled on, in one line: **an old client may *register* under a lower bar, but it may not *use* the account until it has met the current one.**
+
+Three parts:
+
+1. **Detect old clients by capability, not by version.** The signal is simple: the request carries no acceptance field. I did not compare build numbers. I don't know the build number of the fixed app, and the version header isn't reliable across the two mobile platforms. A capability test can't drift.
+2. **Register under a floor, born unusable.** The account is created with a minimum password length that is still a real minimum. If the password misses the full policy, the account is flagged. Either way it is created in a pending state, and **no session comes back**. The response carries a stable code and a list of what's owed: accept the terms, choose a new password.
+3. **Settle the debt at first sign-in.** A flagged account can't get a session. The same sign-in call that carries the acceptance (and a new password, if flagged) completes everything and then signs the user in as normal. Without them, the answer is the stable code and the `required` list.
+
+New clients are judged exactly as before. Strict password, required acceptance. Nothing about their path changed.
+
+## The part that has to be all-or-nothing
+
+The backfill touches three things: the stored acceptance, the password hash and two flags. If those land one by one, there's a window where a weak hash sits behind a cleared flag.
+
+So: validate everything first, write nothing until it's all valid. Then one final write sets the new hash and clears both flags together. Then read it back. If the read-back doesn't show what we wrote, the answer is a 503 and **never a session**. "Stored" has to be observed, not assumed.
+
+One more thing I'd have missed without writing it down: a weak password is not handed to downstream account provisioning. The downstream system would keep it. The user replaces it first.
+
+## Why it still answers HTTP 200
+
+This is the call people will argue with. A refusal with status 200 feels wrong.
+
+But the installed builds loop on exactly this shape of answer today, and I don't have their source here. I can't show that they would render a non-200 body at all. A 422 that the app swallowed would turn "retry forever" into "see nothing," which is worse. So the register answer keeps its legacy shape and gains a stable code. A test pins the contract, so changing the status becomes a deliberate edit and not a drive-by.
+
+## The monitor that was grading the wrong thing
+
+Fixing sign-up exposed two mistakes in how I was watching it.
+
+**Created is not converted.** Accounts waiting on their backfill are created rows, not people who can use the product. Left alone, five of them would clear the "conversion is dead" verdict. So the watch now subtracts them: usable new accounts = new rows minus stranded ones, and a high stranded count is reported as its own line, a funnel stuck behind the backfill.
+
+**Intent was over-counted.** The "sign-up intent" number counted every verification email, including ones sent to signed-in users changing their address. Each send now carries a purpose, and the count excludes `purpose = account`. I wrote that exclusion as "not equal to account" rather than "equal to signup", so untagged and historical rows still count. The change can only lower a number when a send said it wasn't a sign-up. It can't hide an outage.
+
+## One bug my own gate caught
+
+A helper used two other classes without loading them inside the methods that needed them. The failure was swallowed in the sign-in path's catch, so it looked like nothing. A class-resolution gate in CI reported the classes as unreachable. Fix: explicit load guards in those methods, and the gate went green again.
+
+## Rejected alternatives
+
+- **Loosen the policy for everyone.** Fixes the chart, fails the reason the policy exists.
+- **Block old builds with a hard "update now".** They can't render it.
+- **Return a 4xx for a cleaner contract.** Unprovable on builds I can't test.
+- **Gate on version number.** Unreliable header, unknown fixed build.
+
+## Trade-offs I accepted
+
+- Old-build users get a slightly odd first sign-in: they finish setup there, not at register.
+- One more account state to carry (flagged, pending) for as long as old builds are around.
+
+## Where it is
+
+Built, reviewed and approved, with tests. It is headed for the next release batch and is not live yet. When it is, the number I'll watch is the new "usable accounts" line, not the raw count.
+
+---
+
+*More engineering write-ups on the [blog](https://developer.ericgitangu.com/blog). Code on [GitHub](https://github.com/ericgitangu).*
