@@ -41,7 +41,6 @@
     "react-icons": "4.8.0",
     "react-swipeable": "^7.0.2",
     "react-wrap-balancer": "^0.4.1",
-    "redirects": "^1.1.1",
     "rehype-autolink-headings": "^6.1.1",
     "rehype-pretty-code": "^0.9.11",
     "rehype-slug": "^5.1.0",
@@ -68,7 +67,21 @@
       "postcss": "^8.5.23",
       "nanoid": "^3.3.18",
       "source-map-js": "^1.2.2",
-      "@babel/runtime": "^7.26.10"
+      "@babel/runtime": "^7.26.10",
+      "protobufjs": "^7.6.3",
+      "@grpc/grpc-js": "^1.13.6",
+      "gray-matter>js-yaml": "^3.15.2",
+      "remark-mdx-frontmatter>js-yaml": "^4.3.2",
+      "minimatch": "^3.1.4",
+      "brace-expansion": "^1.1.21",
+      "braces": "^3.0.3",
+      "micromatch": "^4.0.8",
+      "picomatch": "^2.3.2",
+      "browserslist": "^4.28.7",
+      "zod": "^3.22.3",
+      "cosmiconfig>yaml": "^1.10.3",
+      "@contentlayer/source-files>yaml": "^1.10.3",
+      "diff": "^5.2.2"
     }
   }
 }
