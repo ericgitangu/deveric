@@ -1,6 +1,6 @@
 # Dependabot triage and upgrade, 30 Nov 2026
 
-Branch `fix/security-alerts-2026-11-30`, based on `main` at `7e53ca0`, which is what production served when this started (`dpl_DoqLjMTEUKBLsNBzmeSaPGUyiRMw`).
+Branch `fix/security-alerts-2026-11-30`, based on `main` at `7e53ca0`, which is what production served when this started. Production is the Vercel project `deveric-io` (Node 22.x, `developer.ericgitangu.com`, deployment `dpl_5t6M5duenPM1WEQ6mm3h7F8RbXLQ`). A second project, `deveric`, builds the same repository but serves only `*.vercel.app` hosts.
 
 The push of `7e53ca0` reported 147 alerts. The API listed 153 open alerts when this triage ran: 8 critical, 75 high, 59 moderate and 11 low. Dependabot raises an alert on a direct dependency twice, once for `package.json` and once for `pnpm-lock.yaml`. That is why `next` shows 68 alerts for 34 advisories.
 
