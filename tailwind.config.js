@@ -46,6 +46,8 @@ module.exports = {
 				"spin-slow": "spin 3s linear infinite",
 				"gradient-xy": "gradient-xy 3s ease infinite",
 				"glow-pulse": "glow-pulse 2s ease-in-out infinite",
+				// Duration is set inline by TipFetcher (ADVANCE_MS); 12s is the fallback.
+				"tip-progress": "tip-progress 12s linear forwards",
 			},
 			keyframes: {
 				"fade-in": {
@@ -115,6 +117,10 @@ module.exports = {
 						"background-size": "200% 200%",
 						"background-position": "right center",
 					},
+				},
+				"tip-progress": {
+					"0%": { transform: "scaleX(0)" },
+					"100%": { transform: "scaleX(1)" },
 				},
 				"glow-pulse": {
 					"0%, 100%": {
