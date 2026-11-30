@@ -149,12 +149,22 @@ export function CommandPalette() {
 			setFocus("results");
 			prepare();
 			if (!dialog.open) dialog.showModal();
-			// Select now (showModal has already focused the input) so a key
-			// pressed in the same frame replaces the last query instead of
-			// appending to it. Not again on the next frame: that re-selected
-			// text typed in between, and → then saw a selection, not the end.
 			inputRef.current?.focus();
-			inputRef.current?.select();
+			if (typeof opts.query === "string") {
+				// A handed-over query (a letter typed on a SearchTrigger, a list's
+				// empty state) is continued, not replaced: caret to the end once
+				// React has rendered the new value.
+				requestAnimationFrame(() => {
+					const el = inputRef.current;
+					if (el) el.setSelectionRange(el.value.length, el.value.length);
+				});
+			} else {
+				// Select now (showModal has already focused the input) so a key
+				// pressed in the same frame replaces the last query instead of
+				// appending to it. Not again on the next frame: that re-selected
+				// text typed in between, and → then saw a selection, not the end.
+				inputRef.current?.select();
+			}
 		},
 		[prepare, setQuery],
 	);
