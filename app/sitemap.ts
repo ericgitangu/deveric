@@ -1,6 +1,9 @@
 import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 import { allPosts, allProjects } from "contentlayer/generated";
+import { staticPageParams } from "@/lib/pagination";
+import { projectPageCount } from "./projects/order";
+import { postPageCount } from "./blog/posts";
 
 // Render at request time so URLs match whichever host served the sitemap —
 // the canonical is developer.ericgitangu.com but the host header is whatever
@@ -45,12 +48,24 @@ export default function sitemap(): MetadataRoute.Sitemap {
 			priority: 0.7,
 		}));
 
+	// Listing pages 2+ (page 1 is the listing URL above). They are thin
+	// navigation pages, so they rank below the content they link to.
+	const listingPages: MetadataRoute.Sitemap = [
+		...staticPageParams(projectPageCount()).map(({ page }) => `/projects/page/${page}`),
+		...staticPageParams(postPageCount()).map(({ page }) => `/blog/page/${page}`),
+	].map((path) => ({
+		url: `${base}${path}`,
+		changeFrequency: "weekly" as const,
+		priority: 0.4,
+	}));
+
 	return [
 		...staticPages.map((p) => ({
 			url: `${base}${p.path}`,
 			changeFrequency: p.changeFrequency,
 			priority: p.priority,
 		})),
+		...listingPages,
 		...projectEntries,
 		...allPosts
 			.filter((p) => p.published)

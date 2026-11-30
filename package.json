@@ -4,16 +4,19 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/fetch-search-model.mjs && next build",
     "start": "next start",
-    "fmt": "pnpm rome check . --apply-suggested && pnpm rome format . --write"
+    "fmt": "pnpm rome check . --apply-suggested && pnpm rome format . --write",
+    "search:ingest": "node scripts/search-ingest.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",
+    "@huggingface/tokenizers": "0.2.0",
     "@mui/icons-material": "^6.3.0",
     "@mui/material": "^6.3.0",
     "@mui/x-data-grid": "^7.23.5",
+    "@neondatabase/serverless": "^1.2.2",
     "@next/mdx": "^13.5.11",
     "@types/node": "18.15.10",
     "@types/react": "18.0.29",
@@ -24,10 +27,13 @@
     "contentlayer": "^0.3.3",
     "esbuild": "0.17.0",
     "framer-motion": "^10.12.17",
+    "github-slugger": "2.0.0",
     "lucide-react": "^0.127.0",
     "markdown-wasm": "^1.2.0",
+    "minisearch": "^7.2.0",
     "next": "13.5.11",
     "next-contentlayer": "^0.3.3",
+    "onnxruntime-web": "1.31.1",
     "postcss-import": "^15.1.0",
     "qrcode.react": "^4.2.0",
     "react": "^18.2.0",
@@ -40,6 +46,7 @@
     "rehype-pretty-code": "^0.9.11",
     "rehype-slug": "^5.1.0",
     "remark-gfm": "^3.0.1",
+    "sharp": "^0.34.5",
     "shiki": "^0.14.2"
   },
   "devDependencies": {

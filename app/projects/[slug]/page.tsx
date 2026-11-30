@@ -4,7 +4,7 @@ import { Mdx } from "@/components/mdx";
 import { Header } from "./header";
 import "./mdx.css";
 import { ReportView } from "./view";
-import { redis } from "@/lib/redis";
+import { redis, redisConfigured } from "@/lib/redis";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo";
 import {
@@ -58,8 +58,11 @@ export default async function PostPage({ params }: Props) {
 		notFound();
 	}
 
-	const views =
-		(await redis.get<number>(["pageviews", "projects", slug].join(":"))) ?? 0;
+	// Zero views when Upstash is not configured at all (local/preview build
+	// without env vars), as in ../listing.tsx; configured errors still throw.
+	const views = redisConfigured()
+		? (await redis.get<number>(["pageviews", "projects", slug].join(":"))) ?? 0
+		: 0;
 
 	return (
 		<div className="bg-zinc-50 min-h-screen">

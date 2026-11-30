@@ -9,6 +9,7 @@ import { BioSection } from "./components/BioSection";
 import { SkillCarousel } from "./components/SkillCarousel";
 import { HapticLink } from "./components/HapticLink";
 import { GlowButton } from "./components/GlowButton";
+import { SearchTrigger } from "./components/search/SearchTrigger";
 import { useHapticSnackbar } from "@/context/HapticSnackbarContext";
 
 const navigation = [
@@ -136,6 +137,12 @@ export default function Home() {
             systems, driving technical strategy, and building high-performing
             teams and solutions.
           </h2>
+        </div>
+
+        {/* Site search: opens the same palette as ⌘K / Ctrl K, so visitors
+            can go straight to a topic ("kafka", "payments") from the hero. */}
+        <div className="w-full max-w-md px-4 mb-8 animate-fade-in">
+          <SearchTrigger />
         </div>
 
         {/* Explore Button - Scrolls to Resume CTA */}

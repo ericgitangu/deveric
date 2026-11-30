@@ -8,6 +8,7 @@ import { SnackbarProvider } from "@/context/SnakebarContext";
 import { HapticSnackbarProvider } from "@/context/HapticSnackbarContext";
 import { PWAInstallPrompt } from "./components/PWAInstallPrompt";
 import { BusinessCardPanel } from "./components/BusinessCardPanel";
+import { CommandPalette } from "./components/search/CommandPalette";
 import Script from "next/script";
 import {
 	personSchema,
@@ -149,6 +150,7 @@ export default function RootLayout({
 						<Analytics />
 						<SpeedInsights />
 						{children}
+						<CommandPalette />
 						<BusinessCardPanel />
 						<PWAInstallPrompt />
 						<Script id="sw-register" strategy="afterInteractive">
