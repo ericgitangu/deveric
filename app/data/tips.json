@@ -1,252 +1,307 @@
 [
-    {
-        "id": 1,
-        "domain": "Systems Architecture",
-        "tip": "Use microservices to improve scalability and maintainability."
-    },
-    {
-        "id": 2,
-        "domain": "AI & ML",
-        "tip": "Always preprocess your data to enhance model performance."
-    },
-    {
-        "id": 3,
-        "domain": "Cybersecurity",
-        "tip": "Implement multi-factor authentication to bolster security."
-    },
-    {
-        "id": 4,
-        "domain": "Systems Architecture",
-        "tip": "Utilize caching mechanisms to reduce latency and improve performance."
-    },
-    {
-        "id": 5,
-        "domain": "AI & ML",
-        "tip": "Regularly evaluate your models against new data to ensure accuracy."
-    },
-    {
-        "id": 6,
-        "domain": "Cybersecurity",
-        "tip": "Conduct regular security audits to identify and mitigate vulnerabilities."
-    },
-    {
-        "id": 7,
-        "domain": "Systems Architecture",
-        "tip": "Design for failure by implementing redundancy and failover strategies."
-    },
-    {
-        "id": 8,
-        "domain": "AI & ML",
-        "tip": "Leverage transfer learning to accelerate model training with limited data."
-    },
-    {
-        "id": 9,
-        "domain": "Cybersecurity",
-        "tip": "Educate employees about phishing attacks and safe online practices."
-    },
-    {
-        "id": 10,
-        "domain": "Frontend Development",
-        "tip": "Optimize images and assets to improve page load times."
-    },
-    {
-        "id": 11,
-        "domain": "Backend Development",
-        "tip": "Use connection pooling to efficiently manage database connections."
-    },
-    {
-        "id": 12,
-        "domain": "DevOps",
-        "tip": "Automate deployment processes to reduce human error and improve reliability."
-    },
-    {
-        "id": 13,
-        "domain": "Database Design",
-        "tip": "Properly index your database tables to optimize query performance."
-    },
-    {
-        "id": 14,
-        "domain": "Cloud Computing",
-        "tip": "Take advantage of auto-scaling to handle varying workloads efficiently."
-    },
-    {
-        "id": 15,
-        "domain": "Mobile Development",
-        "tip": "Implement offline functionality to improve user experience."
-    },
-    {
-        "id": 16,
-        "domain": "Testing",
-        "tip": "Write unit tests to catch bugs early in the development cycle."
-    },
-    {
-        "id": 17,
-        "domain": "UI/UX",
-        "tip": "Design with accessibility in mind to make your application usable by everyone."
-    },
-    {
-        "id": 18,
-        "domain": "Version Control",
-        "tip": "Write clear commit messages to maintain code history effectively."
-    },
-    {
-        "id": 19,
-        "domain": "Code Quality",
-        "tip": "Follow consistent coding standards across your project."
-    },
-    {
-        "id": 20,
-        "domain": "Performance",
-        "tip": "Profile your code to identify and fix performance bottlenecks."
-    },
-    {
-        "id": 21,
-        "domain": "API Design",
-        "tip": "Use versioning in your APIs to maintain backward compatibility."
-    },
-    {
-        "id": 22,
-        "domain": "Frontend Development",
-        "tip": "Implement lazy loading for better initial page load performance."
-    },
-    {
-        "id": 23,
-        "domain": "Backend Development",
-        "tip": "Use message queues for handling asynchronous tasks."
-    },
-    {
-        "id": 24,
-        "domain": "DevOps",
-        "tip": "Monitor system metrics to proactively identify issues."
-    },
-    {
-        "id": 25,
-        "domain": "Database Design",
-        "tip": "Normalize your database schema to reduce data redundancy."
-    },
-    {
-        "id": 26,
-        "domain": "Cloud Computing",
-        "tip": "Use content delivery networks (CDNs) to improve global access."
-    },
-    {
-        "id": 27,
-        "domain": "Mobile Development",
-        "tip": "Optimize battery usage in mobile applications."
-    },
-    {
-        "id": 28,
-        "domain": "Testing",
-        "tip": "Implement end-to-end testing for critical user flows."
-    },
-    {
-        "id": 29,
-        "domain": "UI/UX",
-        "tip": "Use consistent visual hierarchy to guide user attention."
-    },
-    {
-        "id": 30,
-        "domain": "Version Control",
-        "tip": "Use feature branches for isolated development."
-    },
-    {
-        "id": 31,
-        "domain": "Code Quality",
-        "tip": "Conduct regular code reviews to maintain code quality."
-    },
-    {
-        "id": 32,
-        "domain": "Performance",
-        "tip": "Minimize HTTP requests to improve page load times."
-    },
-    {
-        "id": 33,
-        "domain": "API Design",
-        "tip": "Use appropriate HTTP methods for RESTful operations."
-    },
-    {
-        "id": 34,
-        "domain": "Systems Architecture",
-        "tip": "Implement circuit breakers to handle service failures gracefully."
-    },
-    {
-        "id": 35,
-        "domain": "AI & ML",
-        "tip": "Handle class imbalance in training data for better model performance."
-    },
-    {
-        "id": 36,
-        "domain": "Cybersecurity",
-        "tip": "Implement rate limiting to prevent brute force attacks."
-    },
-    {
-        "id": 37,
-        "domain": "Frontend Development",
-        "tip": "Use CSS Grid and Flexbox for responsive layouts."
-    },
-    {
-        "id": 38,
-        "domain": "Backend Development",
-        "tip": "Implement proper error handling and logging."
-    },
-    {
-        "id": 39,
-        "domain": "DevOps",
-        "tip": "Use infrastructure as code for consistent environments."
-    },
-    {
-        "id": 40,
-        "domain": "Database Design",
-        "tip": "Implement database backups and recovery procedures."
-    },
-    {
-        "id": 41,
-        "domain": "Cloud Computing",
-        "tip": "Use managed services to reduce operational overhead."
-    },
-    {
-        "id": 42,
-        "domain": "Mobile Development",
-        "tip": "Implement proper state management in mobile apps."
-    },
-    {
-        "id": 43,
-        "domain": "Testing",
-        "tip": "Use mocking to isolate units in testing."
-    },
-    {
-        "id": 44,
-        "domain": "UI/UX",
-        "tip": "Provide clear feedback for user actions."
-    },
-    {
-        "id": 45,
-        "domain": "Version Control",
-        "tip": "Keep commits atomic and focused on single changes."
-    },
-    {
-        "id": 46,
-        "domain": "Code Quality",
-        "tip": "Use static code analysis tools to catch common issues."
-    },
-    {
-        "id": 47,
-        "domain": "Performance",
-        "tip": "Implement proper browser caching strategies."
-    },
-    {
-        "id": 48,
-        "domain": "API Design",
-        "tip": "Document your APIs thoroughly for better usability."
-    },
-    {
-        "id": 49,
-        "domain": "Systems Architecture",
-        "tip": "Use event-driven architecture for loose coupling."
-    },
-    {
-        "id": 50,
-        "domain": "AI & ML",
-        "tip": "Consider model interpretability in critical applications."
-    }
+	{
+		"id": 1,
+		"domain": "Payments",
+		"tip": "Require an idempotency key on every money-moving request and store it in the same transaction as the ledger write, so a retry replays the saved response instead of debiting twice."
+	},
+	{
+		"id": 2,
+		"domain": "Event-Driven",
+		"tip": "Use a transactional outbox: commit the state change and the event row in one database transaction, then relay the row to Kafka. It closes the gap where the commit succeeds but the publish fails."
+	},
+	{
+		"id": 3,
+		"domain": "Rust",
+		"tip": "Model domain states as enums so invalid states fail to compile: a payment that is Pending, Settled or Failed(reason) cannot also carry a settlement date it never received."
+	},
+	{
+		"id": 4,
+		"domain": "Observability",
+		"tip": "Propagate W3C trace context (traceparent) in Kafka message headers as well as HTTP calls, so a trace in Jaeger or Tempo follows a request across async hops instead of stopping at the producer."
+	},
+	{
+		"id": 5,
+		"domain": "AI Agents",
+		"tip": "Have agents return typed, schema-validated proposals instead of free text, and keep a human approval step before anything is written. Generated output is a draft until a person accepts it."
+	},
+	{
+		"id": 6,
+		"domain": "Cloud Cost",
+		"tip": "A NAT Gateway bills hourly and per GB, even when idle. Keep Lambdas out of a VPC unless they need a private resource, and reach S3 and DynamoDB through gateway endpoints."
+	},
+	{
+		"id": 7,
+		"domain": "Databases",
+		"tip": "Let the database enforce invariants that code races on. A partial unique index on slot_id WHERE status = 'booked' stops a double-booking even when two requests pass the app check at once."
+	},
+	{
+		"id": 8,
+		"domain": "Leadership",
+		"tip": "Write an ADR for every decision that is hard to reverse: the problem, two or three options, the choice and the trade-off you accepted. The next engineer needs the why, not just the what."
+	},
+	{
+		"id": 9,
+		"domain": "Payments",
+		"tip": "When a provider call times out, the payment state is unknown, not failed. Record it as pending and reconcile with a status query before you retry or refund."
+	},
+	{
+		"id": 10,
+		"domain": "Go",
+		"tip": "Pass context.Context as the first argument of every call that does I/O, and honour cancellation. Work for a request the client has abandoned should stop holding database connections."
+	},
+	{
+		"id": 11,
+		"domain": "Security",
+		"tip": "Scope every multi-tenant query by the tenant ID from the verified token's claims, never from the request body or URL, and enforce it in one data-access layer so a new endpoint cannot forget."
+	},
+	{
+		"id": 12,
+		"domain": "Java & Spring",
+		"tip": "@Transactional works through the Spring proxy, so a call from another method in the same class runs without a transaction. Move the method to another bean or restructure the call."
+	},
+	{
+		"id": 13,
+		"domain": "Event-Driven",
+		"tip": "Kafka consumers must survive redelivery: a crash or rebalance between processing and the offset commit replays the message. Dedupe on an event ID stored with the side effect."
+	},
+	{
+		"id": 14,
+		"domain": "LLM Systems",
+		"tip": "Build an evaluation set from real failures before you tune prompts or swap models. Without a fixed set and a verifier, every change is judged by anecdote."
+	},
+	{
+		"id": 15,
+		"domain": ".NET",
+		"tip": "Behind a load balancer or on scale-out containers, persist the ASP.NET Core Data Protection key ring to shared storage. Otherwise auth cookies and OAuth state written by one instance fail on the next."
+	},
+	{
+		"id": 16,
+		"domain": "System Design",
+		"tip": "Retry only idempotent operations, with exponential backoff, jitter and a cap. Unbounded synchronized retries turn a brief outage into a self-inflicted traffic spike."
+	},
+	{
+		"id": 17,
+		"domain": "Payments",
+		"tip": "Store money as integer minor units, or a fixed-precision decimal, with the currency beside it. Binary floating point cannot represent 0.10 exactly, and the error compounds across a ledger."
+	},
+	{
+		"id": 18,
+		"domain": "Serverless",
+		"tip": "Create SDK clients, config and connection pools once, outside the Lambda handler. Warm invocations reuse them; building them per request adds latency to every call."
+	},
+	{
+		"id": 19,
+		"domain": "TypeScript",
+		"tip": "Validate data at the boundary with a schema such as Zod and infer the TypeScript type from it. Types vanish at runtime; only the schema checks the JSON you actually received."
+	},
+	{
+		"id": 20,
+		"domain": "Distributed Systems",
+		"tip": "A saga replaces a distributed transaction with local steps plus compensations. Write the compensations first, and put any step that cannot be undone, such as a sent payout, last."
+	},
+	{
+		"id": 21,
+		"domain": "Observability",
+		"tip": "Keep metric label cardinality bounded: never use a user ID, request ID or free-text error as a label. Put high-cardinality detail on traces and logs instead."
+	},
+	{
+		"id": 22,
+		"domain": "Infrastructure",
+		"tip": "Keep Terraform state remote with locking, and pin provider and module versions. An unpinned provider upgrade inside a routine plan is how surprise resource replacements happen."
+	},
+	{
+		"id": 23,
+		"domain": "AI Agents",
+		"tip": "Checkpoint long agent workflows after each step, so a crashed worker resumes from the last good state instead of paying for every model call again."
+	},
+	{
+		"id": 24,
+		"domain": "Databases",
+		"tip": "Make every migration safe to re-run by guarding renames and creates with existence checks, and run migrations as one release step rather than from every instance that starts."
+	},
+	{
+		"id": 25,
+		"domain": "Payments",
+		"tip": "Derive balances from committed ledger movements rather than updating a balance column in a second write. Two writes can drift; a sum of immutable entries can be audited."
+	},
+	{
+		"id": 26,
+		"domain": "Rust",
+		"tip": "Use thiserror for typed errors in libraries and anyhow for context at the application edge. Callers can match on a library error, and an operator can read the chain of causes."
+	},
+	{
+		"id": 27,
+		"domain": "Kubernetes",
+		"tip": "Keep liveness and readiness probes distinct. A readiness failure only takes a pod out of traffic; a liveness probe that checks the database can restart every pod during a database blip."
+	},
+	{
+		"id": 28,
+		"domain": "Security",
+		"tip": "Treat static-analysis findings as a ratchet: block new findings in CI and let the baseline only shrink. A gate that accepts one more exception never gets cleaner."
+	},
+	{
+		"id": 29,
+		"domain": "Event-Driven",
+		"tip": "Kafka orders messages only within a partition, so key messages by the aggregate ID (account, loan, order) whose events must stay in sequence."
+	},
+	{
+		"id": 30,
+		"domain": "Next.js",
+		"tip": "In the App Router, keep components on the server by default and add 'use client' only at interactive leaves. Each client boundary ships its whole import graph to the browser."
+	},
+	{
+		"id": 31,
+		"domain": "Leadership",
+		"tip": "Prefer incremental change behind stable contracts over a rewrite. A rewrite throws away years of fixed edge cases in exchange for a cleaner diagram."
+	},
+	{
+		"id": 32,
+		"domain": "Java & Spring",
+		"tip": "On JDK 21, a synchronized block around blocking I/O pins a virtual thread to its carrier. Use ReentrantLock there, or move to JDK 24+, where JEP 491 removes that pinning."
+	},
+	{
+		"id": 33,
+		"domain": "Payments",
+		"tip": "HTTP 200 is not a healthy payment. Alert on business outcomes too, such as callbacks missing past the provider's window or settled totals that disagree with the ledger."
+	},
+	{
+		"id": 34,
+		"domain": "Cloud Cost",
+		"tip": "Pair scale-to-zero compute with serverless data stores such as Neon Postgres and Upstash Redis, so an idle environment costs close to nothing. Budget for cold-start latency on the first request."
+	},
+	{
+		"id": 35,
+		"domain": "Go",
+		"tip": "Wrap errors with fmt.Errorf(\"...: %w\", err) and test them with errors.Is and errors.As. Comparing error strings breaks the first time someone improves a message."
+	},
+	{
+		"id": 36,
+		"domain": "Distributed Systems",
+		"tip": "In CQRS the read model is eventually consistent. Return the write's result or version to the caller, so the UI does not read its own write back from a stale projection."
+	},
+	{
+		"id": 37,
+		"domain": "LLM Systems",
+		"tip": "Treat retrieved documents and tool output as untrusted model input. Defend against prompt injection by limiting what the tools can do, not just what the prompt says."
+	},
+	{
+		"id": 38,
+		"domain": ".NET",
+		"tip": "A MediatR pipeline behavior is a clean home for cross-cutting rules such as validation and idempotency checks, so every command gets them without each handler remembering."
+	},
+	{
+		"id": 39,
+		"domain": "Testing",
+		"tip": "Test the contract, inputs to outputs, not the implementation. Run integration tests against a real Postgres in a container, for example with Testcontainers, instead of mocking the ORM."
+	},
+	{
+		"id": 40,
+		"domain": "Payments",
+		"tip": "Keep each provider's quirks behind an adapter with a small, explicit set of outcome states. A partner's odd error code should never become a field that every other flow must know about."
+	},
+	{
+		"id": 41,
+		"domain": "Observability",
+		"tip": "Page on symptoms users feel, error rate and latency against an SLO, rather than on CPU. Alerts should be rare, actionable and tied to an error-budget burn rate."
+	},
+	{
+		"id": 42,
+		"domain": "Event-Driven",
+		"tip": "Give every consumer a dead-letter topic that keeps the original payload, headers and error, plus a way to replay it. A poison message should cost one record, not a stalled partition."
+	},
+	{
+		"id": 43,
+		"domain": "AI Agents",
+		"tip": "Put hard budgets on LLM usage: max tokens per call, max steps per run and a rate limit per tenant. Decide up front whether the limiter fails open or closed when its store is down."
+	},
+	{
+		"id": 44,
+		"domain": "Rust",
+		"tip": "Rust suits AWS Lambda: no runtime VM, small binaries, fast cold starts. Build for arm64 with cargo-lambda; Lambda's arm64 price per GB-second is about 20% below x86."
+	},
+	{
+		"id": 45,
+		"domain": "Databases",
+		"tip": "Change schemas in expand-and-contract steps: add the new column, dual-write and backfill, switch reads, then drop the old column in a later release. Every step stays deployable and reversible."
+	},
+	{
+		"id": 46,
+		"domain": "Security",
+		"tip": "Ship a nonce- or hash-based Content-Security-Policy without 'unsafe-inline'. A nonce covers script and style elements, not inline style attributes, so move those into stylesheets."
+	},
+	{
+		"id": 47,
+		"domain": "System Design",
+		"tip": "Name the failure modes before the design: what breaks at 10x traffic, when a dependency is slow, and when a message arrives twice. Then pick the simplest design that survives all three."
+	},
+	{
+		"id": 48,
+		"domain": "Frontend",
+		"tip": "Reserve space for content that arrives late with fixed heights, aspect-ratio boxes or skeletons. Layout shift is a measured Core Web Vital (CLS), not just a visual nit."
+	},
+	{
+		"id": 49,
+		"domain": "Distributed Systems",
+		"tip": "Event sourcing makes your event schema a permanent contract. Version events from day one and upcast old versions on read instead of rewriting history."
+	},
+	{
+		"id": 50,
+		"domain": "Java & Spring",
+		"tip": "Use Java records for DTOs and events: they are immutable, have value equality, and make the payload's contract obvious in code review."
+	},
+	{
+		"id": 51,
+		"domain": "Infrastructure",
+		"tip": "Add a cost gate to infrastructure review: scan the Terraform plan for NAT gateways, always-on instances and minimum instance counts above zero before anyone runs apply."
+	},
+	{
+		"id": 52,
+		"domain": "AI Agents",
+		"tip": "Split work across agents only when it divides into independent items or context is the bottleneck. Decomposition adds coordination cost and does not lift the model's capability ceiling."
+	},
+	{
+		"id": 53,
+		"domain": ".NET",
+		"tip": "Pass CancellationToken through every async call, from the controller to EF Core and HttpClient, and never block on async code with .Result or .Wait(). Blocking invites thread-pool starvation."
+	},
+	{
+		"id": 54,
+		"domain": "Payments",
+		"tip": "Treat mobile-money and card callbacks as untrusted and possibly duplicated: verify the source, look the transaction up by your own reference, and make the state change idempotent."
+	},
+	{
+		"id": 55,
+		"domain": "Go",
+		"tip": "Every goroutine needs an owner and an exit path. Use errgroup.WithContext so the first failure cancels the shared context and its siblings can stop instead of leaking."
+	},
+	{
+		"id": 56,
+		"domain": "Mobile",
+		"tip": "Build offline-first flows on a local queue of user intents with client-generated IDs, so the sync after reconnecting is safe to retry and the server can dedupe."
+	},
+	{
+		"id": 57,
+		"domain": "Kubernetes",
+		"tip": "Set resource requests from measured usage and be careful with CPU limits: CFS throttling can add latency even when the node has idle cores. Memory limits, by contrast, belong on every container."
+	},
+	{
+		"id": 58,
+		"domain": "Security",
+		"tip": "Keep secrets in a managed store such as Secret Manager or Secrets Manager and inject them at runtime. A staging secret should never be a production secret with the hostname changed."
+	},
+	{
+		"id": 59,
+		"domain": "TypeScript",
+		"tip": "Model API results as discriminated unions, { ok: true, data } | { ok: false, error }, so the compiler makes every caller handle failure instead of trusting try/catch discipline."
+	},
+	{
+		"id": 60,
+		"domain": "Databases",
+		"tip": "SELECT ... FOR UPDATE SKIP LOCKED turns a Postgres table into a reliable job queue. Try it before adding a broker; many workloads never outgrow it."
+	},
+	{
+		"id": 61,
+		"domain": "Leadership",
+		"tip": "Ship small, reversible changes behind flags and track deploy frequency, lead time, change-failure rate and time to restore. Batch size is the lever behind all four."
+	}
 ]
