@@ -1,9 +1,0 @@
-# pnpm project settings (pnpm 10 reads these from this file; there are no
-# workspace packages, so no `packages:` list).
-
-# Supply-chain guard: never resolve a version published less than 7 days ago
-# (value in minutes). Lockfile installs (Vercel, `--frozen-lockfile`) are not
-# affected; it applies when pnpm resolves new versions. For an urgent security
-# release younger than this, list the package in minimumReleaseAgeExclude
-# rather than lowering the value.
-minimumReleaseAge: 10080
