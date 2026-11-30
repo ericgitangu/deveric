@@ -2681,9 +2681,10 @@ packages:
     resolution: {integrity: sha512-vIYeF1u3CjlhAFekPPAk2h/Kv4T3mAkMox5OymRiJQB0spDP10LHvt+K7G9Ny6NuuMAb25/6n1qyUjAcGNf/AA==}
     engines: {node: '>= 6'}
 
-  yaml@2.3.1:
-    resolution: {integrity: sha512-2eHWfjaoXgTBC2jNM1LRef62VQa0umtvRiDSk6HSzW7RvS5YtkabJrwYLLEKWBc8a5U2PTSCs+dJjUTJdlHsWQ==}
-    engines: {node: '>= 14'}
+  yaml@2.9.1:
+    resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
+    engines: {node: '>= 14.6'}
+    hasBin: true
 
   yargs-parser@21.1.1:
     resolution: {integrity: sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw==}
@@ -2810,7 +2811,7 @@ snapshots:
       micromatch: 4.0.8
       ts-pattern: 5.9.2
       unified: 11.0.5
-      yaml: 2.3.1
+      yaml: 2.9.1
       zod: 3.25.76
     transitivePeerDependencies:
       - '@effect-ts/otel-node'
@@ -5015,7 +5016,7 @@ snapshots:
   postcss-load-config@4.0.1(postcss@8.5.33):
     dependencies:
       lilconfig: 2.1.0
-      yaml: 2.3.1
+      yaml: 2.9.1
     optionalDependencies:
       postcss: 8.5.33
 
@@ -5203,7 +5204,7 @@ snapshots:
       estree-util-value-to-estree: 3.5.0
       toml: 5.0.1
       unified: 11.0.5
-      yaml: 2.3.1
+      yaml: 2.9.1
 
   remark-mdx@3.1.1:
     dependencies:
@@ -5581,7 +5582,7 @@ snapshots:
 
   yaml@1.10.3: {}
 
-  yaml@2.3.1: {}
+  yaml@2.9.1: {}
 
   yargs-parser@21.1.1: {}
 
