@@ -47,4 +47,11 @@ BEGIN
 		GRANT USAGE ON SCHEMA public TO search_reader;
 		GRANT SELECT ON search_chunks TO search_reader;
 	END IF;
+	-- Automatic ingest connects as search_writer (created like
+	-- search_reader): it can change rows in this one table and nothing else.
+	IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'search_writer') THEN
+		GRANT USAGE ON SCHEMA public TO search_writer;
+		GRANT SELECT, INSERT, DELETE ON search_chunks TO search_writer;
+		GRANT USAGE ON SEQUENCE search_chunks_id_seq TO search_writer;
+	END IF;
 END $$;
