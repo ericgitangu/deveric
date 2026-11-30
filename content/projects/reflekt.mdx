@@ -1,72 +1,39 @@
 ---
 title: Reflekt Journal
-description: AI-powered journaling app with sentiment analysis, insights, and PWA support
+description: Journaling PWA with AI sentiment analysis and reflections, backed by Rust Lambda microservices on AWS.
 date: "2024-12-07"
 url: https://reflect.ericgitangu.com/
 repository: ericgitangu/refleckt_journal_app
 published: true
 ---
 
-An intelligent journaling application that leverages AI to provide deep insights into your thoughts and emotions through sentiment analysis and personalized reflections.
+A journaling app that runs sentiment analysis and keyword extraction on entries and generates reflections from them.
 
 ## Built with
 
-- Next.js 14 (App Router)
-- TypeScript
-- Tailwind CSS / shadcn/ui
-- Rust (AWS Lambda microservices)
-- AWS (DynamoDB, API Gateway, EventBridge)
-- OpenAI / Anthropic APIs
+- Next.js 14 (App Router), React 18, TypeScript
+- Tailwind CSS, shadcn/ui, Jotai, SWR
+- Rust on AWS Lambda (ARM64)
+- DynamoDB, API Gateway (REST), EventBridge, Cognito, AWS SAM
+- OpenAI and Anthropic APIs
 
-## Key Features
+## Features
 
-### AI-Powered Insights
-- Real-time sentiment analysis of journal entries
-- Keyword extraction and theme identification
-- Personalized reflections and suggestions
-- Mood tracking over time
-
-### Modern Architecture
-- Serverless Rust microservices on AWS Lambda (ARM64)
-- Event-driven architecture with EventBridge
-- DynamoDB for scalable data storage
-- JWT authentication with NextAuth.js
-
-### Progressive Web App
-- Installable on desktop and mobile
-- Offline-first with service workers
-- Native app experience
-
-### Smart Features
-- Dynamic writing prompts
-- Tag suggestions based on content
+- Sentiment analysis, keyword and theme extraction, and mood tracking over time
+- Dynamic writing prompts and tag suggestions
 - Entry search and export
-- Customizable themes and settings
+- Installable PWA with offline support through service workers
 
-## Tech Stack
+## Backend
 
-### Frontend
-- Next.js 14 with App Router
-- React 18 with Server Components
-- Tailwind CSS with shadcn/ui
-- Jotai for state management
-- SWR for data fetching
+Six Rust Lambda services, with EventBridge carrying async events:
 
-### Backend (Rust)
-- 6 Lambda microservices
-- entry-service: CRUD operations
-- ai-service: OpenAI/Anthropic integration
-- analytics-service: Stats and trends
-- prompts-service: Dynamic prompts
-- settings-service: User preferences
-- authorizer: JWT validation
-
-### Infrastructure
-- AWS SAM/CloudFormation
-- API Gateway (REST)
-- DynamoDB tables
-- EventBridge for async events
-- Cognito for auth
+- `entry-service`: CRUD
+- `ai-service`: OpenAI and Anthropic calls
+- `analytics-service`: stats and trends
+- `prompts-service`: dynamic prompts
+- `settings-service`: user preferences
+- `authorizer`: JWT validation
 
 ## Preview
 

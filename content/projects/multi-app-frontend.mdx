@@ -9,18 +9,18 @@ published: true
 
 # Context and problem
 
-Several web surfaces need to evolve together but still ship independently. A conventional shared workspace would introduce build and dependency coupling that does not match the static hosting model or the existing application boundaries.
+Several web surfaces need to evolve together but ship independently. A conventional shared workspace would couple builds and dependencies, which does not fit the static hosting model or the existing application boundaries.
 
 ## Engineering approach
 
-- **Co-located, independently operated apps.** The repository groups six Next.js applications under one history, but each retains its own package manifest, lockfile, configuration, tests, and CI.
-- **Static output per surface.** Every app builds to a static bundle served under its own configured path; production does not require a Node server for these clients.
-- **Package-manager boundaries stay explicit.** Apps use their established npm or pnpm workflows rather than introducing root-level dependency hoisting.
-- **Shared repository hygiene.** Ignore rules and credential checks protect the combined workspace, while project-specific build and base-path checks preserve each app's deployment contract.
+- **Co-located, independent apps.** Six Next.js applications share one history. Each keeps its own package manifest, lockfile, configuration, tests, and CI.
+- **Static output per app.** Each builds to a static bundle served under its own path. Production needs no Node server for these clients.
+- **Explicit package-manager boundaries.** Apps keep their established npm or pnpm workflows, with no root-level dependency hoisting.
+- **Shared hygiene.** Ignore rules and credential checks cover the whole repository. Per-project build and base-path checks protect each app's deployment contract.
 
-## Outcomes and trade-offs
+## Trade-offs
 
-The layout makes cross-application changes easier to coordinate without pretending the apps share one runtime or dependency graph. The trade-off is duplicated install/build configuration; keeping those boundaries explicit makes each deployment independently reproducible.
+Cross-application changes are easier to coordinate, and the apps do not pretend to share a runtime or dependency graph. The cost is duplicated install and build configuration. In return, each deployment is reproducible on its own.
 
 ## Stack
 

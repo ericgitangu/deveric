@@ -1,29 +1,19 @@
 ---
 title: Deveric Blog
-description: Django-powered tech blog deployed on Fly.io with PostgreSQL
+description: "Django tech blog deployed on Fly.io with PostgreSQL."
 date: "2025-01-11"
 url: https://blog.ericgitangu.com
 repository: ericgitangu/blog
 published: true
 ---
 
-A personal tech blog built with Django, featuring insights on AI, systems architecture, software engineering, and cybersecurity. Deployed on Fly.io with PostgreSQL and persistent volume storage.
-
-## Built With
-
-- **Django 5.1** - Python web framework
-- **Fly.io** - Edge deployment platform
-- **PostgreSQL** - Fly Postgres database
-- **WhiteNoise** - Static file serving
-- **Gunicorn** - WSGI HTTP server
+A personal tech blog on AI, systems architecture, software engineering, and cybersecurity. Django on Fly.io, with PostgreSQL and a persistent volume for media.
 
 ## Features
 
-- Dynamic content management via Django admin
-- Comment system with validation
-- Tag-based categorization
-- Responsive design with mobile support
-- HTTPS with HSTS security headers
+- Content managed through Django admin
+- Comments with validation
+- Tag-based categories
 - Session-based saved posts
 
 ## Tech Stack
@@ -32,6 +22,7 @@ A personal tech blog built with Django, featuring insights on AI, systems archit
 |-------|------------|
 | Framework | Django 5.1 |
 | Language | Python 3.11 |
+| WSGI Server | Gunicorn |
 | Database | PostgreSQL |
 | Static Files | WhiteNoise |
 | Media Storage | Fly Volumes |
@@ -57,7 +48,7 @@ Fly.io Infrastructure
 - Secure cookie configuration
 - HSTS with 1-year max-age
 - Password validation policies
-- XFrame options protection
+- X-Frame-Options
 
 ## Preview
 

@@ -1,6 +1,6 @@
 ---
-title: PesaCore — Cloud-Native Core-Banking Platform
-description: ASP.NET Core 10 banking API + Blazor WebAssembly console — CQRS, idempotent transfers, real Postgres persistence, distributed Redis cache, OpenTelemetry, ReDoc — deployed serverless on GCP Cloud Run (scale-to-zero) and portable to on-prem Windows/IIS.
+title: "PesaCore: Cloud-Native Core-Banking Platform"
+description: "ASP.NET Core 10 banking API with a Blazor WebAssembly console. CQRS, idempotent transfers, Postgres persistence, distributed Redis cache and OpenTelemetry. Deployed serverless on GCP Cloud Run (scale-to-zero) and portable to on-prem Windows/IIS."
 date: "2026-04-10"
 url: https://pesacore-web-261341881894.africa-south1.run.app
 repository: ericgitangu/pesacore-api
@@ -11,20 +11,20 @@ published: true
 
 **Live:** [pesacore-web…run.app](https://pesacore-web-261341881894.africa-south1.run.app) · **API docs (ReDoc):** [/docs](https://pesacore-web-261341881894.africa-south1.run.app/docs)
 
-Open accounts, view balances, and make idempotent fund transfers — backed by real Postgres persistence (no fixtures). Every mutation requires an `X-Idempotency-Key`; the full stack scales to zero on Cloud Run.
+Open accounts, view balances and make idempotent fund transfers, backed by real Postgres persistence (no fixtures). Every mutation requires an `X-Idempotency-Key`. The full stack scales to zero on Cloud Run.
 
 # Architecture
 
-- **Stateless compute, externalized state.** A Blazor WebAssembly SPA fronted by an ASP.NET Core **BFF** (YARP reverse-proxy) keeps the API URL and secrets server-side. Because Cloud Run scales to zero, durable state lives in **Neon Postgres** and shared/ephemeral state — distributed idempotency + cache-aside — in **Upstash Redis**. Both are serverless and swappable behind `EF Core` / `IDistributedCache`, so the vendor is a deployment choice, not a code dependency.
-- **CQRS** (MediatR) with a pipeline behavior that enforces an `X-Idempotency-Key` on every mutation (no double-debits across instances); **FluentValidation** at the request boundary; RFC 7807 problem responses.
-- **One container, three front doors** — Kestrel in a Linux container (Cloud Run), IIS + ANCM on-prem Windows, or Azure — the same `PesaCore.dll`. Secrets live only in GCP Secret Manager and are read at runtime.
-- **Observability (hybrid):** OpenTelemetry → Collector → **Jaeger** (distributed traces / APM) + **Prometheus** → **Grafana** (RED, .NET runtime, host, and cache dashboards).
-- **Hardened edge + clustering (run locally via `make` + `docker`):** an **nginx** reverse-proxy / API gateway terminating TLS 1.2/1.3 with HSTS, a Content-Security-Policy, security headers, rate-limiting, gzip, and a load-balanced upstream across replicas; plus a local **Kubernetes** cluster (k3d / Kind + ingress-nginx + Horizontal Pod Autoscaler). The edge is "nginx locally, Google Cloud Load Balancing + Cloud Armor in the cloud — the same envelope expressed twice."
-- **Infrastructure as Code:** the GCP deployment is captured as **Terraform** — authored and cost-gated so spend stays ~$0 (scale-to-zero; the managed load balancer + Web Application Firewall sit behind a default-off flag).
+- **Stateless compute, externalized state.** A Blazor WebAssembly SPA sits behind an ASP.NET Core **BFF** (YARP reverse proxy) that keeps the API URL and secrets server-side. Because Cloud Run scales to zero, durable state lives in **Neon Postgres** and shared state (distributed idempotency, cache-aside) in **Upstash Redis**. Both are swappable behind `EF Core` and `IDistributedCache`, so the vendor is a deployment choice, not a code dependency.
+- **CQRS** (MediatR) with a pipeline behavior that enforces `X-Idempotency-Key` on every mutation, so no double-debits across instances. **FluentValidation** at the request boundary, RFC 7807 problem responses.
+- **One container, three hosts.** Kestrel in a Linux container (Cloud Run), IIS with ANCM on-prem Windows, or Azure, all running the same `PesaCore.dll`. Secrets live only in GCP Secret Manager and are read at runtime.
+- **Observability.** OpenTelemetry to a Collector, then **Jaeger** for traces and **Prometheus** with **Grafana** for RED, .NET runtime, host and cache dashboards.
+- **Edge and clustering, run locally via `make` and `docker`.** An **nginx** reverse proxy and API gateway terminates TLS 1.2/1.3 with HSTS, a Content-Security-Policy, security headers, rate limiting and gzip, and load-balances across replicas. A local **Kubernetes** cluster (k3d or Kind, ingress-nginx, Horizontal Pod Autoscaler) covers clustering. In the cloud the same edge role is played by Google Cloud Load Balancing and Cloud Armor.
+- **Infrastructure as code.** The GCP deployment is **Terraform**, cost-gated so spend stays near $0. The managed load balancer and Web Application Firewall sit behind a default-off flag.
 
-# From a .NET-fluency exercise to a live platform
+# Background
 
-PesaCore began as a focused modern-.NET signal — the .NET 4.5 / Visual Studio plugin work I owned at Veracode (2015–2018) is my most direct on-prem-Windows-Server precedent, and this is its current-LTS counterpart. It has since grown into a deployed, full-stack, cloud-native platform while keeping that portability: the same binary still ships an IIS profile (`web.config`, `IISProfile.pubxml`) for predominantly-on-prem Windows Server environments.
+PesaCore began as a modern-.NET exercise. The .NET 4.5 and Visual Studio plugin work I owned at Veracode (2015–2018) is my most direct on-prem Windows Server precedent, and this is its current-LTS counterpart. It grew into a deployed cloud-native platform while keeping that portability: the same binary still ships an IIS profile (`web.config`, `IISProfile.pubxml`) for on-prem Windows Server environments.
 
 # Stack
 

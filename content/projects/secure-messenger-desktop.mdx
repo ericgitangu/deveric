@@ -1,19 +1,19 @@
 ---
 title: Secure Messenger Desktop
-description: An Electron + React + TypeScript secure messenger client with real-time WebSocket sync, virtualized lists, AES-256-GCM encryption, SQLite storage, and built-in Prometheus/Grafana observability
+description: Electron, React and TypeScript secure messenger client with WebSocket sync, virtualized lists, AES-256-GCM message encryption, SQLite storage and Prometheus/Grafana metrics. Built as a time-boxed technical assessment.
 repository: ericgitangu/secure-messenger-desktop
 date: 2026-02-10
 published: true
 ---
 
-A production-grade secure messenger desktop application built as a technical assessment, featuring an Electron + React + TypeScript stack with real-time sync, virtualized lists, and AES-256-GCM encryption. Time-boxed to approximately 4 hours.
+A secure messenger desktop client built as a technical assessment and time-boxed to about 4 hours. Electron, React and TypeScript, with real-time sync, virtualized lists and AES-256-GCM encryption of message bodies.
 
 ## Built With
 
 - **Runtime**: Electron 40, React 19, TypeScript 5.7
 - **State Management**: Redux Toolkit 2.11
 - **Database**: SQLite (better-sqlite3, WAL mode)
-- **Encryption**: AES-256-GCM (Node.js crypto — 256-bit key, 96-bit IV, 128-bit auth tag)
+- **Encryption**: AES-256-GCM (Node.js crypto: 256-bit key, 96-bit IV, 128-bit auth tag)
 - **UI**: Material-UI v7, react-window, react-virtuoso, Recharts, Lucide icons
 - **Backend**: Express 5, WebSocket (ws)
 - **Bundler**: Vite 5.4
@@ -22,45 +22,36 @@ A production-grade secure messenger desktop application built as a technical ass
 - **Package Manager**: pnpm 10.27
 - **Deployment**: Fly.io (Frankfurt region), Docker Compose
 
-## Key Features
+## Design
 
-### SQLite Local Storage
-- 2-table schema (chats + messages) in 3NF
-- Seeded with 200 chats and 20K messages
+### Storage
+- Two tables (chats, messages) in 3NF, seeded with 200 chats and 20K messages
 - Cursor-based pagination for messages
-- 3 targeted indexes for performance optimization
+- Three targeted indexes
 
-### Real-Time WebSocket Sync
-- Messages stream every 1–3 seconds
-- AES-256-GCM encryption on all message bodies
-- Single-port WebSocket server (`/ws`)
+### Real-time sync
+- A single-port WebSocket server (`/ws`) streams a message every 1 to 3 seconds
+- Message bodies are encrypted with AES-256-GCM, and the auth tag detects tampering
 
-### Connection Health Management
-- 3-state connection machine (Connected, Reconnecting, Offline)
-- Heartbeat ping every 5s with exponential backoff (1s → 30s max)
-- Manual disconnect simulation for testing
+### Connection health
+- Three-state machine: Connected, Reconnecting, Offline
+- Heartbeat ping every 5s, exponential backoff from 1s to a 30s cap
+- A manual disconnect switch for testing
 
-### UI Performance
-- Chat list virtualization with react-window FixedSizeList (~8–10 visible of 200)
-- Message list virtualization with react-virtuoso (variable height, bi-directional)
-- Minimal re-renders via React.memo and useCallback
-- Unread count tracking
-
-### User Actions
-- Create new chats, send messages
-- Debounced search (300ms, 3+ chars)
-- Voice search via Web Speech API
+### UI performance
+- Chat list virtualized with react-window `FixedSizeList` (about 8 to 10 of 200 rows rendered)
+- Message list virtualized with react-virtuoso, which handles variable heights and scrolling in both directions
+- `React.memo` and `useCallback` limit re-renders
+- Search is debounced (300ms, 3+ characters), with voice input through the Web Speech API
 
 ### Security
-- AES-256-GCM encryption with tamper detection via authentication tag
-- Process isolation (contextIsolation: true, nodeIntegration: false)
-- No plaintext leaks enforced via ESLint rule
+- `contextIsolation: true`, `nodeIntegration: false`
+- An ESLint rule blocks plaintext message bodies from leaking
 
 ### Observability
-- Built-in Grafana-style system health dashboard
-- Real-time client metrics (latency, throughput)
-- Live Prometheus metrics polling via `/metrics` endpoint
-- Docker Compose with full Prometheus + Grafana stack
+- A system health dashboard shows client latency and throughput
+- It polls Prometheus metrics from `/metrics`
+- Docker Compose brings up Prometheus and Grafana
 
 ## Dual-Mode Architecture
 
@@ -77,9 +68,9 @@ A production-grade secure messenger desktop application built as a technical ass
 - GitHub Actions CI/CD: Lint → Test (JUnit XML + coverage) → Build (macOS/Windows/Linux)
 - Git hooks: pre-commit (lint-staged + gitleaks + tsc), commit-msg (conventional), post-commit (fast tests), pre-push (auto-rebuild)
 
-## Live Demo
+## Source
 
-Source: [github.com/ericgitangu/secure-messenger-desktop](https://github.com/ericgitangu/secure-messenger-desktop)
+[github.com/ericgitangu/secure-messenger-desktop](https://github.com/ericgitangu/secure-messenger-desktop)
 
 ## Connect
 

@@ -9,18 +9,18 @@ published: true
 
 # Context and problem
 
-Riders need a clear mobile interface for accessing trip services without exposing internal provider or operator workflows. This application is the customer-facing surface in a larger suite of independently deployed web clients.
+Riders need a clear mobile interface for trip services that does not expose internal provider or operator workflows. This is the customer-facing surface in a suite of independently deployed web clients.
 
 ## Engineering approach
 
-- **A dedicated rider experience.** The application organizes customer service and journey workflows separately from driver, partner, and operations applications.
-- **Shared platform contract.** Account and service state is accessed through the existing backend-for-frontend, keeping business rules out of the presentation layer.
-- **Static export under a stable path.** Next.js produces a static bundle served by the shared web tier; path-aware navigation ensures deep links and assets work under the configured application prefix.
-- **Independent delivery.** The rider client retains its own package, build configuration, and test workflow so it can ship without coupling every web surface to one runtime.
+- **Rider experience.** Customer service and journey workflows are kept apart from the driver, partner, and operations applications.
+- **Shared platform contract.** Account and service state comes from the existing backend-for-frontend, which keeps business rules out of the presentation layer.
+- **Static export under a stable path.** Next.js produces a static bundle served by the shared web tier. Path-aware navigation keeps deep links and assets working under the configured prefix.
+- **Independent delivery.** The rider client has its own package, build configuration, and test workflow, so it ships without coupling every web surface to one runtime.
 
-## Outcomes and trade-offs
+## Trade-offs
 
-The result is a focused customer application that fits into a broader multi-portal system while remaining deployable on its own. Static hosting lowers runtime complexity but makes base-path and shared API behavior explicit integration contracts.
+Static hosting lowers runtime complexity. Base-path and shared API behavior become explicit integration contracts.
 
 ## Stack
 

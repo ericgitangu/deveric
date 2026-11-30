@@ -9,19 +9,19 @@ published: true
 
 # Context and problem
 
-Agricultural compliance depends on linking field activity to later inspections, processing, and buyer hand-offs. A useful system must make those records understandable to different participants while preserving a verifiable history across the supply chain.
+Agricultural compliance depends on linking field activity to later inspections, processing, and buyer hand-offs. Each participant needs records they can read, and the history across the supply chain has to stay verifiable.
 
 ## Engineering approach
 
-- **Role-specific workspaces.** Field, cooperative, audit, and buyer workflows use separate dashboard views over a shared API.
-- **Geospatial evidence.** Field boundaries and observations are stored with PostGIS and visualized on layered maps, keeping location data attached to the compliance workflow.
-- **Verifiable provenance.** Harvest and hand-off events are anchored through smart-contract integrations, while the application database supports the operational query path.
-- **Cross-service processing.** A Django API, React/Vite web client, smart contracts, and event-driven workers are developed and tested as a coordinated system.
-- **Practical delivery path.** Docker Compose and local service emulation support development before deployment to managed cloud services.
+- **Role-specific workspaces.** Field, cooperative, audit, and buyer workflows have separate dashboard views over a shared API.
+- **Geospatial evidence.** Field boundaries and observations are stored in PostGIS and shown on layered maps, so location data stays attached to the compliance workflow.
+- **Verifiable provenance.** Harvest and hand-off events are anchored through smart contracts. The application database serves operational queries.
+- **Coordinated services.** A Django API, React/Vite web client, smart contracts, and event-driven workers are developed and tested together.
+- **Local development.** Docker Compose and local service emulation support development before deployment to managed cloud services.
 
-## Outcomes and trade-offs
+## Trade-offs
 
-The project brings field records, mapped compliance context, and transaction-backed provenance into a single workflow. The design keeps searchable operational data in PostgreSQL/PostGIS and uses the ledger for verifiable events, rather than forcing every read through the chain.
+Searchable operational data stays in PostgreSQL/PostGIS. The ledger holds only verifiable events, so reads do not go through the chain.
 
 ## Stack
 

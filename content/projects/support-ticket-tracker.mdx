@@ -1,6 +1,6 @@
 ---
 title: Support Ticket Tracker
-description: A full-stack support workflow with an asynchronous API, indexed relational queries, and a schema-generated typed client.
+description: A support workflow with an asynchronous API, indexed relational queries, and a schema-generated typed client.
 date: "2026-10-11"
 url: "#"
 repository: ericgitangu/mini-ticket-tracker
@@ -9,18 +9,18 @@ published: true
 
 # Context and problem
 
-Support teams need a dependable way to create, triage, update, and close tickets while keeping the browser and API aligned on the same contract. A compact implementation is useful only if it preserves input validation and remains practical to run and test.
+Support teams need to create, triage, update, and close tickets while the browser and API stay on the same contract. A compact implementation is only useful if it keeps input validation and stays practical to run and test.
 
 ## Engineering approach
 
-- **Typed API boundary.** FastAPI exposes validated ticket operations and a schema used to generate a TypeScript client, reducing handwritten contract drift.
-- **Query paths designed for triage.** Relational storage and indexed filters support common ticket sorting and search without loading the complete record set into the browser.
-- **A focused web workflow.** The Next.js client provides ticket creation, editing, and review against the asynchronous service API.
-- **Reproducible local operation.** The API, database, and web application can be started together in a containerized development environment.
+- **Typed API boundary.** FastAPI exposes validated ticket operations and a schema that generates the TypeScript client, so the contract cannot drift by hand.
+- **Triage queries.** Relational storage and indexed filters handle sorting and search without loading the full record set into the browser.
+- **Web client.** Next.js handles ticket creation, editing, and review against the async API.
+- **Local setup.** The API, database, and web app start together in a containerized environment.
 
-## Outcomes and trade-offs
+## Trade-offs
 
-The project brings ticket operations and service data into one small, testable application, with a generated client contract between the UI and API. Its deliberately focused scope favors clear CRUD and query behavior over a broader support-suite feature set.
+Scope is deliberately small. It covers CRUD and query behavior, not a broader support-suite feature set.
 
 ## Stack
 

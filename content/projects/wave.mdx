@@ -1,29 +1,29 @@
 ---
-title: Wave Application — Senior ML Engineer (LLM & Voice)
-description: Full-stack polyglot submission for Wave's Senior ML Engineer role. Next.js 16 PWA dashboard + Rust/PyO3 backend + AWS CDK infrastructure with Bedrock, SageMaker, and persistent Upstash Redis submissions.
+title: "Wave Application: Senior ML Engineer (LLM & Voice)"
+description: Submission for Wave's Senior ML Engineer role. A Next.js 16 PWA dashboard, a Rust/PyO3 backend and AWS CDK infrastructure with Bedrock, SageMaker and persistent Upstash Redis submissions.
 date: "2026-02-24"
 url: https://wave-apply.ericgitangu.com
 repository: ericgitangu/wave
 published: true
 ---
 
-An end-to-end application submission for Wave's Senior ML Engineer (LLM & Voice) position, demonstrating production-grade ML infrastructure across Rust, Python, and TypeScript.
+An application submission for Wave's Senior ML Engineer (LLM & Voice) position, built across Rust, Python and TypeScript.
 
 ## Architecture
 
-The system follows a serverless event-driven design: a **Next.js 16 PWA** dashboard calls API Gateway, which routes to **Rust + PyO3 Lambda** functions. These invoke **Amazon Bedrock** (Claude 3 Haiku for sentiment analysis, Titan for embeddings) and a **SageMaker** endpoint running XLM-RoBERTa for 20-language detection. An **EventBridge** fan-out from the voice API triggers the full ML pipeline asynchronously.
+Serverless and event-driven. A **Next.js 16 PWA** dashboard calls API Gateway, which routes to **Rust + PyO3 Lambda** functions. These invoke **Amazon Bedrock** (Claude 3 Haiku for sentiment analysis, Titan for embeddings) and a **SageMaker** endpoint running XLM-RoBERTa for 20-language detection. An **EventBridge** fan-out from the voice API triggers the ML pipeline asynchronously.
 
 ## Infrastructure
 
-Four **AWS CDK** stacks manage the backend: Submission, Voice, Bedrock, and SageMaker. Data flows through DynamoDB, S3, and SNS. SageMaker endpoints auto-stop after 59 minutes to keep costs near zero.
+Four **AWS CDK** stacks (Submission, Voice, Bedrock, SageMaker) manage the backend. Data flows through DynamoDB, S3 and SNS. SageMaker endpoints auto-stop after 59 minutes to keep cost near zero.
 
 ## Dashboard
 
-The PWA dashboard features a submissions page with manual trigger to Wave's API, persistent history via **Upstash Redis**, real-time health probes against every backend service, dynamic OG image generation, and offline-first caching.
+A submissions page with a manual trigger to Wave's API, history persisted in **Upstash Redis**, health probes against every backend service, dynamic OG image generation and offline-first caching.
 
 ## CI/CD
 
-**GitHub Actions** deploys the dashboard to **Fly.io** and the backend via CDK, then auto-submits the resume to Wave's careers API as the final pipeline step.
+**GitHub Actions** deploys the dashboard to **Fly.io** and the backend via CDK, then submits the resume to Wave's careers API as the last pipeline step.
 
 ## Tech Stack
 
