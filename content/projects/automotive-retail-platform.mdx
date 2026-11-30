@@ -9,19 +9,19 @@ published: true
 
 # Context and problem
 
-Vehicle-service businesses need a useful mobile storefront and a separate way to keep service information, customer conversations, and operational content current. Building those surfaces independently would duplicate data models and make changes harder to coordinate.
+A vehicle-service business needs a usable mobile storefront and a separate way to keep service information, customer conversations, and content current. Building the two independently would duplicate data models and make changes harder to coordinate.
 
 ## Engineering approach
 
-- **Two focused front ends.** A public PWA presents service and project information, contact paths, and an offline fallback; a separate CRM supports service/content management, conversation review, and analytics.
-- **Shared typed backend.** Both clients use a Rust HTTP API and shared TypeScript contracts, backed by PostgreSQL and a schema-managed data layer.
-- **Installable and resilient UX.** The PWA supports installation, offline access, and background synchronization, with mobile-first layouts and light/dark themes.
-- **Context-aware assistance.** A retrieval-backed chat and translation flow uses the service catalogue as context, while operational controls remain in the staff application.
-- **Reproducible delivery.** The workspace keeps web, admin, API, shared packages, and infrastructure in one repository with containerized local development and automated build/test gates.
+- **Two front ends.** A public PWA covers services, projects, contact paths, and an offline fallback. A separate CRM handles service and content management, conversation review, and analytics.
+- **Shared typed backend.** Both clients use a Rust HTTP API and shared TypeScript contracts, backed by PostgreSQL.
+- **Installable PWA.** Installation, offline access, and background sync, with mobile-first layouts and light/dark themes.
+- **Retrieval-backed chat.** Chat and translation use the service catalogue as context. Operational controls stay in the staff application.
+- **One repository.** Web, admin, API, shared packages, and infrastructure live together, with containerized local development and automated build/test gates.
 
-## Outcomes and trade-offs
+## Trade-offs
 
-The result is a connected customer and staff experience rather than a standalone brochure site: the public catalogue and internal CRM operate on one service model, and the backend can scale independently of the front ends. The architecture favors a small Rust API and server-rendered web surfaces while retaining PWA caching for low-connectivity use.
+The public catalogue and internal CRM share one service model, and the backend scales independently of the front ends. The API stays small and the web surfaces are server-rendered. PWA caching covers low-connectivity use.
 
 ## Stack
 

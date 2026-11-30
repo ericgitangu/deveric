@@ -9,18 +9,18 @@ published: true
 
 # Context and problem
 
-Supply-chain records are difficult to verify when inventory state, user permissions, and provenance events are held in disconnected workflows. This project explores how a web application can make item history visible while allowing selected events to be independently checked.
+Supply-chain records are hard to verify when inventory state, user permissions, and provenance events sit in disconnected workflows. This project explores how a web application can show item history while letting selected events be checked independently.
 
 ## Engineering approach
 
-- **Role-aware workflows.** Wallet-based authentication gates inventory and tracking actions according to a user's role.
-- **Shared operational state.** Inventory updates and movement status are managed through application APIs and persisted in a document database.
-- **Verifiable events.** Selected supply-chain records can be checked against blockchain transactions rather than relying only on a mutable application view.
-- **Live status.** The interface surfaces updates as products move through the tracked workflow.
+- **Role-aware workflows.** Wallet-based authentication gates inventory and tracking actions by role.
+- **Shared operational state.** Inventory updates and movement status go through application APIs and persist in a document database.
+- **Verifiable events.** Selected records can be checked against blockchain transactions, so the mutable application view is not the only source.
+- **Live status.** The interface shows updates as products move through the workflow.
 
-## Outcomes and trade-offs
+## Limits
 
-The prototype combines inventory management, access control, and transaction verification in one web experience. It demonstrates the integration boundary between a conventional application data store and a public ledger; the README does not claim a production deployment or quantify operational impact.
+This is a prototype. The README does not claim a production deployment or quantify operational impact.
 
 ## Stack
 

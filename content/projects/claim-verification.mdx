@@ -1,6 +1,6 @@
 ---
 title: AI-Assisted Claim Verification
-description: A source-grounded assessment system that combines automated claim intake, evidence retrieval, confidence scoring, and human review.
+description: A source-grounded assessment system that combines automated claim intake, evidence retrieval, confidence scoring and human review.
 date: "2026-10-03"
 url: "#"
 repository: ericgitangu/fact_checker_ke
@@ -9,24 +9,24 @@ published: true
 
 # Context and problem
 
-Fast-moving public claims can outpace manual review, while an unsupported binary verdict can do more harm than an incomplete assessment. This project turns incoming claims into evidence-backed assessments and explicitly represents uncertainty instead of treating missing evidence as proof.
+Fast-moving public claims can outpace manual review, and an unsupported binary verdict can do more harm than an incomplete assessment. This project turns incoming claims into evidence-backed assessments and represents uncertainty explicitly instead of treating missing evidence as proof.
 
 ## Engineering approach
 
-- **One lifecycle for every intake path.** Automated discovery and user submissions enter the same event-driven workflow: analysis, evidence retrieval, publication policy, and a terminal review state.
-- **Grounded verification.** The pipeline separates claim extraction from corroboration, checks that citations support the drafted assessment, and leaves claims awaiting sources when evidence is insufficient.
-- **Retry-safe processing.** Transactional event recording and idempotent queue handling allow work to be retried without creating duplicate assessments or losing state.
-- **Risk-aware publication.** Lower-confidence or higher-risk cases can be escalated for editorial review instead of being published automatically.
-- **Useful progress signals.** Status changes stream to the web client so a long-running assessment remains observable.
+- **One lifecycle for every intake path.** Automated discovery and user submissions enter the same event-driven workflow: analysis, evidence retrieval, publication policy, then a terminal review state.
+- **Grounded verification.** Claim extraction is separate from corroboration. The pipeline checks that citations support the drafted assessment and leaves a claim awaiting sources when evidence is insufficient.
+- **Retry-safe processing.** Transactional event recording and idempotent queue handling let work be retried without duplicate assessments or lost state.
+- **Risk-aware publication.** Lower-confidence or higher-risk cases escalate to editorial review instead of publishing automatically.
+- **Progress signals.** Status changes stream to the web client so a long-running assessment stays observable.
 
-## Outcomes and trade-offs
+## Trade-offs
 
-The result is a complete claim-to-assessment workflow in which each published result carries its supporting sources and confidence, while inconclusive claims remain explicitly inconclusive. The main design constraint was balancing automation with content integrity; the policy gate and review path make that boundary part of the system rather than an editorial convention.
+The main constraint was balancing automation against content integrity. A policy gate and a review path enforce that boundary in the system itself. Each published result carries its sources and confidence, and inconclusive claims stay inconclusive.
 
 ## Stack
 
-- TypeScript, Next.js, Fastify, Python, and FastAPI
+- TypeScript, Next.js, Fastify, Python and FastAPI
 - PostgreSQL with Drizzle ORM and shared typed contracts
 - Event-driven processing with idempotent queue delivery
-- Cloud Run, Vercel, and Terraform
+- Cloud Run, Vercel and Terraform
 - Vitest and Pytest
