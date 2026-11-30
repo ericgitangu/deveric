@@ -1,7 +1,7 @@
 import React, { ComponentPropsWithoutRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useMDXComponent } from "next-contentlayer/hooks";
+import { useMDXComponent } from "next-contentlayer2/hooks";
 // Generic component type
 // React 19 types dropped the global JSX namespace; use React.JSX.
 type CustomComponent<T extends keyof React.JSX.IntrinsicElements> = React.FC<

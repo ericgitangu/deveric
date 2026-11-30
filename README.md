@@ -22,13 +22,13 @@
 
 </div>
 
-My personal website, built with [Next.js 13](https://nextjs.org/), [Tailwind CSS](https://tailwindcss.com/), [Upstash Redis](https://upstash.com?ref=deveric.io), [Contentlayer](https://www.contentlayer.dev/), [Neon Postgres](https://neon.tech) with pgvector for semantic search, and deployed to [Vercel](https://vercel.com/).
+My personal website, built with [Next.js 15](https://nextjs.org/), [Tailwind CSS](https://tailwindcss.com/), [Upstash Redis](https://upstash.com?ref=deveric.io), [Contentlayer](https://www.contentlayer.dev/), [Neon Postgres](https://neon.tech) with pgvector for semantic search, and deployed to [Vercel](https://vercel.com/).
 
 ---
 
 ## Features
 
-- ⚡️ Next.js 13 App Router
+- ⚡️ Next.js 15 App Router
 - 🎨 Tailwind CSS for styling
 - 📈 Upstash Redis for view counting
 - 📝 MDX for content management via Contentlayer
@@ -115,7 +115,7 @@ Design, measurements and trade-offs: [`docs/adr/0001-site-search.md`](docs/adr/0
 
 ## Tech Stack
 
-- **Framework:** Next.js 13 App Router
+- **Framework:** Next.js 15 App Router
 - **Styling:** Tailwind CSS
 - **Content:** MDX + Contentlayer
 - **Database:** Upstash Redis (view counts, leaderboard, search rate limit and query cache); Neon Postgres + pgvector (semantic search)
