@@ -1,6 +1,6 @@
 ---
 title: developer.ericgitangu.com
-description: Personal portfolio and technical showcase — Next.js 13 App Router, Contentlayer MDX project pages, Upstash Redis view counting and Snake leaderboard, 79-certification carousel across 9 authorities, virtual vCard/ICS business card with QR code, PWA, Framer Motion, and a canvas Snake game with mobile swipe + haptic support.
+description: Personal portfolio and technical showcase. Next.js 13 App Router with site-wide ⌘K search (instant keyword results plus semantic results from Neon Postgres + pgvector and a self-hosted embedding model), paginated projects and blog, Contentlayer MDX, Upstash Redis view counting and Snake leaderboard, an 82-certification carousel, a curated Dev Tip carousel, a vCard business card with QR code, a PWA, and Vercel Web Analytics plus Speed Insights.
 repository: ericgitangu/deveric
 url: https://developer.ericgitangu.com/
 date: 2023-05-11
@@ -9,24 +9,26 @@ published: true
 
 # What it is
 
-Personal portfolio built to be a technical artifact, not just a landing page. Every feature uses the full stack: Redis for real-time counters and leaderboards, Contentlayer for type-safe MDX content, qrcode.react for a downloadable contact card, canvas + react-swipeable for a mobile-playable Snake game, and a 79-entry certification dataset across 9 authorities rendered in a navigable carousel.
+Personal portfolio built to be a technical artifact, not just a landing page. Every feature uses the full stack: Redis for real-time counters and leaderboards, Contentlayer for type-safe MDX content, qrcode.react for a downloadable contact card, canvas + react-swipeable for a mobile-playable Snake game, and an 82-entry certification dataset across 9 authorities rendered in a navigable carousel. Everything is searchable: press ⌘K (or Ctrl K, or `/`) on any page, or use the search box on the home page.
 
 **Live:** [developer.ericgitangu.com](https://developer.ericgitangu.com)  
 **Source:** [github.com/ericgitangu/deveric](https://github.com/ericgitangu/deveric)
 
 # Projects — Contentlayer + Redis view counting
 
-Projects are MDX files processed by Contentlayer at build time into typed `Project` objects — no CMS, no database reads for content. Each project page increments a view counter in Upstash Redis using an atomic `INCR` on page load (server action), giving real-time counts without polling. The projects grid is statically generated; only the counter fetch is dynamic.
+Projects are MDX files processed by Contentlayer at build time into typed `Project` objects — no CMS, no database reads for content. Each project page increments a view counter in Upstash Redis using an atomic `INCR`. The page sends a request to the `/api/incr` route on load, which gives real-time counts without polling. The projects grid is statically generated; only the counter fetch is dynamic.
 
-# Certifications — 79 certs, 9 authorities, 10 domains
+The listing is paginated. Page 1 keeps the featured layout, and `/projects/page/N` pages (12 projects each) are statically generated, each with its own canonical URL, a sitemap entry and plain prev/next links that crawlers follow. The blog index works the same way at 10 posts per page, and `/…/page/1` redirects to the listing itself.
 
-`app/certifications/data.ts` (803 lines) is the source of truth: 79 certifications with `id`, `name`, `url`, `authority`, `domain`, `date`, `licenseNumber`, and `featured` flag. Authorities: Meta (20), LinkedIn Learning (39), Coursera (12), Duke University (Rust specialization), DeepLearning.AI, HackerRank, Udemy, SoloLearn, HackerX. Domains span Backend, Frontend, Mobile, Data Science, Blockchain, Security, DevOps, Languages, AI/ML, and Fundamentals.
+# Certifications — 82 certs, 9 authorities, 10 domains
+
+`app/certifications/data.ts` (802 lines) is the source of truth: 82 certifications with `id`, `name`, `url`, `authority`, `domain`, `date`, `licenseNumber`, and `featured` flag. Authorities: LinkedIn Learning (31), Meta (21), Coursera (16), HackerRank (6), DeepLearning.AI (2), SoloLearn (2), Udemy (2), Duke University (Rust specialization) and HackerX. Domains span Backend, Frontend, Mobile, Data Science, Blockchain, Security, DevOps, Languages, AI/ML, and Fundamentals.
 
 `CertificationCarousel` renders them in a swipeable carousel grouped by domain. `CertificationCard` links directly to the issuing authority. `CarouselDots` tracks position. All filtered client-side — no server round-trip for domain switching.
 
 # Virtual business card — vCard/ICS download + QR code
 
-`BusinessCardPanel.tsx` (373 lines) is a full contact-card implementation:
+`BusinessCardPanel.tsx` (372 lines) is a full contact-card implementation:
 
 - VCF file served at `/eric-gitangu.vcf` — standard vCard 3.0 format, importable by iOS Contacts, Android, Outlook, macOS Contacts
 - QR code generated client-side via `qrcode.react` pointing to the VCF URL — scan-to-import from any phone
@@ -40,7 +42,7 @@ Projects are MDX files processed by Contentlayer at build time into typed `Proje
 
 `SnakeGame.tsx` (383 lines):
 
-- Canvas rendering with a 20px grid. Responsive canvas: 300px mobile / 350px tablet / 400px desktop, recalculated on resize via `ResizeObserver`
+- Canvas rendering with a 20px grid. Responsive canvas: 300px mobile / 350px tablet / 400px desktop, recalculated on the window `resize` event
 - Keyboard (arrow keys) + `react-swipeable` for mobile swipe detection — same game, both input surfaces
 - Speed curve: starts at 200ms tick interval, decreases by 5ms per food eaten, floor at 50ms
 - Collision detection: wall bounds + self-intersection check on every move
@@ -53,7 +55,12 @@ Projects are MDX files processed by Contentlayer at build time into typed `Proje
 
 `app/fun/page.tsx` composes: `SnakeGame` + `TipFetcher` + `Particles` background (canvas-based particle system, no library dependency).
 
-`TipFetcher` calls `app/api/tips/route.ts` — a Next.js route handler that returns a random development tip from a static array. Auto-refreshes every 30s client-side. The API route is edge-compatible.
+`TipFetcher` loads `app/data/tips.json` through `app/api/tips/route.ts`: 61 curated tips for senior engineers across payments, distributed and event-driven systems, Rust, Go, Java/Spring, .NET, AI agents, observability, cloud cost, security and leadership. They're shown in a carousel:
+
+- Every tip renders in the same fixed-height card, so the page never jumps between tips.
+- The card shows its position, has prev/next buttons and swipe, and responds to arrow keys while it has focus. The arrow keys stop at the card, so browsing tips never steers the snake.
+- It auto-advances every 12 s and pauses on hover, keyboard focus or touch; there's also a pause button.
+- When the visitor prefers reduced motion, it doesn't auto-advance or animate.
 
 # PWA
 
@@ -61,8 +68,23 @@ Projects are MDX files processed by Contentlayer at build time into typed `Proje
 
 # SEO and structured data
 
-`app/lib/structured-data.ts` (166 lines) generates Schema.org JSON-LD for every page type: `Person`, `WebSite`, `ProfilePage`, `BreadcrumbList`, `ItemList` (projects), and `AboutPage`. Injected via `next/head` script tags — no third-party SEO library. `<meta>` og/twitter tags are per-page via Next.js 13 `generateMetadata`.
+`app/lib/structured-data.ts` (226 lines) generates Schema.org JSON-LD for every page type: `Person`, `WebSite`, `ProfilePage`, `BreadcrumbList`, `ItemList` (projects and blog), `BlogPosting` and `AboutPage`. It's injected as `<script type="application/ld+json">` in the layouts and pages, with no third-party SEO library. Og/twitter `<meta>` tags are per page via Next.js 13 metadata, and every route sets its own canonical. Share cards are generated `opengraph-image` routes. The sitemap is rendered per request so its URLs match the serving host. Hosts other than developer.ericgitangu.com (such as `*.vercel.app` aliases) send `X-Robots-Tag: noindex`.
+
+# Search — instant keyword results, then results by meaning
+
+One corpus feeds every search. `app/lib/search/corpus.ts` turns published projects, posts and the fixed pages into documents split by heading, and serves them as a static `/search-index.json`. Each heading keeps the same anchor id as the rendered page; it uses `github-slugger` at the version `rehype-slug` uses, and all 459 anchors were checked against the live HTML.
+
+- **Keyword, in the browser.** The index loads on the first focus of any search box. MiniSearch then answers every keystroke in memory, with prefix and typo-tolerant matching. Title outweighs tags, description, headings and body. English stopwords are ignored, and only whole words are highlighted.
+- **Semantic, on the server.** `GET /api/search` embeds the query with `bge-small-en-v1.5` (MIT, quantized ONNX at a pinned revision, every file SHA-256 checked). It runs on `onnxruntime-web` WASM with Tokenizers.js, with no paid API, and visitor queries never leave the site's own function. It then ranks chunks in Neon Postgres by full-text rank and pgvector cosine distance, fused with reciprocal rank fusion. "How do you stop a payment from being charged twice" finds the post about fencing a stalled charge, although the words differ. Off-topic queries return nothing.
+- **Robust by design.** Any failure (no database configured, rate limited, timeout) leaves the keyword results in place. Redis, used for the rate limit and query cache, is capped at 250 ms per call so it can never stall a search.
+- **Database and ingest.** Postgres is in the same region as the site's functions and is reached through a read-only role. `pnpm search:ingest` embeds content idempotently: only changed chunks are re-embedded.
+
+The ⌘K palette sets the query in the display font. A preview pane shows the selected result's sections; → moves into them and Enter opens that exact heading. Results fall into Pages, Projects and Blog posts, ordered by their best match, and Tab switches scope. Quick actions include copying the email address. `G` then a letter jumps to any page, and `?` lists every shortcut. `/projects` and `/blog` each have their own search box that covers every page of the list, with shareable `?q=` links. The server-rendered list stays in the HTML for crawlers.
+
+# Analytics
+
+Vercel Web Analytics counts pageviews and Speed Insights collects Core Web Vitals, both through their Next.js components in the root layout.
 
 # Stack
 
-Next.js 13 App Router · TypeScript · Tailwind CSS · Contentlayer · Upstash Redis · Framer Motion · qrcode.react · react-swipeable · @vercel/analytics · Vercel · Rome formatter · Rehype + Remark plugins · Inter + CalSans fonts
+Next.js 13 App Router · TypeScript · Tailwind CSS · Contentlayer · Upstash Redis · Neon Postgres + pgvector · MiniSearch · onnxruntime-web + Tokenizers.js (bge-small-en-v1.5) · Framer Motion · qrcode.react · react-swipeable · sharp · @vercel/analytics + @vercel/speed-insights · Vercel · Rome formatter · Rehype + Remark plugins · Inter + CalSans fonts

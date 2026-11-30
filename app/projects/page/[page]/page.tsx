@@ -1,0 +1,37 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { pageMetadata } from "@/lib/seo";
+import { parsePageParam, staticPageParams } from "@/lib/pagination";
+import { ProjectsListing } from "../../listing";
+import { projectPageCount } from "../../order";
+
+// /projects/page/2 … /projects/page/N. Static, revalidated like page 1 for
+// the view counts; any other number 404s (dynamicParams = false). Page 1 is
+// /projects itself (next.config.mjs redirects /projects/page/1 there).
+export const revalidate = 60;
+export const dynamicParams = false;
+
+type Props = { params: { page: string } };
+
+export function generateStaticParams() {
+	return staticPageParams(projectPageCount());
+}
+
+export function generateMetadata({ params }: Props): Metadata {
+	const count = projectPageCount();
+	const page = parsePageParam(params.page, count);
+	if (page === null) return {};
+	return pageMetadata({
+		title: `Projects, page ${page} of ${count}`,
+		description:
+			"Production projects by Eric Gitangu across Rust, Go, TypeScript, Python, .NET and Java — fintech and core banking, AI/ML, distributed systems and developer tooling.",
+		path: `/projects/page/${page}`,
+	});
+}
+
+export default function ProjectsPageN({ params }: Props) {
+	const page = parsePageParam(params.page, projectPageCount());
+	if (page === null) notFound();
+	// Called, not <ProjectsListing />: see app/projects/page.tsx.
+	return ProjectsListing({ page });
+}

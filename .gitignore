@@ -42,3 +42,7 @@ next-env.d.ts
 
 # nightly blog task drafts
 .syndication/
+
+# site search embedding model, fetched and hash-checked at build
+# (scripts/fetch-search-model.mjs)
+.search-model/
