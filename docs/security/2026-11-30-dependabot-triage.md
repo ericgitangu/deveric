@@ -27,7 +27,8 @@ Dependabot marks everything under `dependencies` as "runtime". The real reach wa
 | `872043a` | sharp `^0.35.5`; overrides for postcss, nanoid, source-map-js and @babel/runtime |
 | `cdb7602` | `redirects` removed; same-major overrides for the build-time transitives |
 | `14614d7` | Next 13.5.11 → 15.5.29 with React 19.3, plus framer-motion 11, lucide-react 0.577, TypeScript 5.9 and the code changes Next 15 requires |
-| final commit | contentlayer → contentlayer2 0.5.8 (MDX 3), remark-gfm 4, esbuild 0.25, overrides pruned, `pnpm-workspace.yaml`, this note |
+| `dd331c3` | contentlayer → contentlayer2 0.5.8 (MDX 3), remark-gfm 4, esbuild 0.25, overrides pruned, release-age setting, this note |
+| follow-up | the release-age setting moves from `pnpm-workspace.yaml` to `.npmrc`: the `deveric-io` preview failed on it (see Verification) |
 
 Fixed, by package (alert counts):
 
@@ -73,7 +74,8 @@ Everything below was observed, not inferred.
 - **Smoke test** (`next start`). Every page, feed, sitemap, robots, `/api/tips`, `/search-index.json` and both OG images returned 200. Redirects returned 308, and unknown slugs and pages 404. `theme-color` is still emitted (moved to the `viewport` export). `sitemap.xml` and `robots.txt` still use the serving host. sharp 0.35.5 served WebP through `/_next/image`.
 - **Browser** (built-in browser, local build). `/`, `/certifications`, `/projects/agent-plane`, `/fun`, `/about` and `/contact` hydrated with no React or hydration warnings; `window.next.version` was 15.5.29. The only failed requests were `/_vercel/insights` and `/_vercel/speed-insights`, which exist only on Vercel. The ⌘K palette opened and returned 18 grouped, highlighted results with a preview.
 - **Search model.** All 5 model and WASM-runtime files are traced into `/api/search` after `outputFileTracingIncludes` moved to the top level. Semantic results need the Neon env, so they are checked on the Vercel preview.
-- **Supply chain.** Every new version was resolved under `minimumReleaseAge` of 7 days. That rule now lives in `pnpm-workspace.yaml`, and `pnpm config get minimumReleaseAge` returns 10080 from it.
+- **Supply chain.** Every new version was resolved under `minimumReleaseAge` of 7 days. That rule now lives in `.npmrc` (`minimum-release-age=10080`), and pnpm 10's `pnpm config get minimumReleaseAge` returns 10080 from it.
+- **Vercel installs with two pnpm versions.** `deveric-io` (production) uses pnpm 9.15.9, picked by project creation date; `deveric` uses pnpm 10.28. The first preview of `dd331c3` failed on `deveric-io` with `ERROR packages field missing or empty`, because pnpm 9 rejects a `pnpm-workspace.yaml` that has no `packages` list. That is why the setting moved to `.npmrc`, which pnpm 9 ignores. pnpm 9 also runs dependency build scripts (protobufjs, esbuild, contentlayer2), which pnpm 10 skips.
 
 ## Behaviour changes to know
 
@@ -87,6 +89,7 @@ Everything below was observed, not inferred.
 - **Remaining overrides are pins on transitive dependencies.** Remove each when its parent's own range excludes the vulnerable versions. toml, uuid and postcss-selector-parser are forced past their parents' declared majors, so revisit those first when contentlayer2, mdx-bundler or @tailwindcss/typography release.
 - **contentlayer2 0.5.8 dates from May 2025.** If it stalls, moving the MDX pipeline off Contentlayer closes the last 3 alerts.
 - **`pages/api/incr.ts` has an older bug.** When the dedupe key already exists it builds a 202 response but does not return it, so repeat views still increment. Not changed here.
-- **`minimumReleaseAge` is now repo policy.** An urgent security release younger than 7 days needs a `minimumReleaseAgeExclude` entry.
+- **`minimumReleaseAge` is now repo policy** for anyone resolving with pnpm >= 10.16. An urgent security release younger than 7 days needs a `minimum-release-age-exclude` entry.
+- **Align the pnpm versions.** Pinning `packageManager` in `package.json` would make Vercel (both projects) and local installs use one version. That changes deploy tooling, so it is a separate decision.
 - **Dependabot PRs** #8 (sharp), #9 (zod), #10 (next 15.5.29), #11 (protobufjs) and #12 (brace-expansion) are covered by this branch.
 - **sharp 0.35.6** came out on 28 Nov 2026, two days before this triage (memory-leak fixes, libvips 1.3.5). It was skipped for being that new; take it in the next routine update.
