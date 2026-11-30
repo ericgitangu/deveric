@@ -143,3 +143,22 @@ SEARCH_INGEST_DATABASE_URL="$(security find-generic-password -a deveric -s dever
 - **First query on a cold function** loads the 34 MB model, about 2 s locally. Keyword results show instantly regardless.
 - **Function CPU.** Embedding uses about 20 ms of function CPU per uncached query, with a rate limit of 30 per minute per IP.
 - **Unused AI Gateway key.** "deveric-io site search (embeddings)" (no expiry, $5/month budget) can't be used without a card. The owner can revoke it in the Vercel dashboard (AI Gateway → API keys).
+
+## Addendum 3 (30 Nov 2026): automatic ingest
+
+**Problem.** Ingest was manual, so semantic search lagged behind published content. This replaces the "Ingestion is a manual step" decision above.
+
+**Options.** (1) A GitHub Action after each deploy: runs once the site is live and keeps the write credential off Vercel, but the account has a billing block on Actions. (2) A step after `next build` on Vercel: no Actions needed. (3) A scheduled job on one Mac: only runs while it is awake.
+
+**Decision.** Option 1 is primary (`.github/workflows/search-ingest.yml`, owner's choice; payment pending). Option 2 is the fallback (`scripts/search-ingest-build.mjs`): it runs only when `VERCEL_ENV=production` and `SEARCH_WRITER_DATABASE_URL` is set, reads the index that build just rendered, and always exits 0. Ingest is idempotent, so running both is safe.
+
+**Trade-offs accepted.**
+- Both paths use `search_writer`, which can select, insert and delete rows of `search_chunks` and nothing else. The owner URL goes to neither GitHub nor Vercel.
+- While the fallback is on, the write credential is also on Vercel (Sensitive, production only).
+- The fallback changes the index shortly before the new deployment is promoted. If promotion fails, the index is ahead of the site until the next ingest.
+- A failed fallback ingest only logs a warning in the build log.
+- An instant rollback does not rebuild: run the workflow, or `pnpm search:ingest`, by hand.
+- Overlapping fallback builds are not locked against each other; the Action cancels an older run.
+- A source with less than half the stored chunks is refused (`--allow-shrink` overrides).
+
+**Review trigger.** The Action has ingested reliably after billing is restored: remove the Vercel variable.

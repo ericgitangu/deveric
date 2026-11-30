@@ -9,18 +9,22 @@
 // unchanged chunks are skipped, new ones embedded, and chunks that no longer
 // exist are deleted.
 //
-// Run it after a deploy that changes content (it never runs inside the
-// Vercel build, so a build cannot fail on the database):
+// It runs automatically after each production deploy
+// (.github/workflows/search-ingest.yml), with a non-fatal fallback in the
+// Vercel build (scripts/search-ingest-build.mjs). To run it by hand:
 //
 //   SEARCH_INGEST_DATABASE_URL=… node scripts/search-ingest.mjs
 //   node scripts/search-ingest.mjs --source http://localhost:3123/search-index.json
 //   node scripts/search-ingest.mjs --dry-run      # chunk and count, no writes
 //
-// SEARCH_INGEST_DATABASE_URL is the owner role. It stays on the machine that
-// runs this script (Keychain item deveric-search-owner-db-url, or .env) and
-// is never added to Vercel.
+// --source also accepts a path to a built index file.
+//
+// SEARCH_INGEST_DATABASE_URL: by hand, the owner role (Keychain item
+// deveric-search-owner-db-url, or .env), which is never added to Vercel or
+// GitHub. The automatic paths pass the search_writer role (db/search-schema.sql).
 
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { neon } from "@neondatabase/serverless";
 import { MODEL, MODEL_KEY, loadEmbedder } from "../app/lib/search/embedder.mjs";
 
@@ -49,7 +53,19 @@ const LOCAL_HINT =
 	"then, in another terminal:\n" +
 	"  pnpm search:ingest -- --source http://localhost:3127/search-index.json";
 
+function parseIndex(payload) {
+	if (payload?.version !== 1 || !Array.isArray(payload.docs)) fail(`${source} is not a v1 search index`);
+	return payload.docs.filter((d) => d.type === "project" || d.type === "post");
+}
+
 async function loadDocs() {
+	if (!/^https?:\/\//.test(source)) {
+		try {
+			return parseIndex(JSON.parse(await readFile(source, "utf8")));
+		} catch (err) {
+			fail(`could not read ${source}: ${err instanceof Error ? err.message : String(err)}`);
+		}
+	}
 	let res;
 	try {
 		res = await fetch(source);
@@ -70,8 +86,7 @@ async function loadDocs() {
 	} catch {
 		fail(`${source} did not return JSON. Is --source the /search-index.json URL?`);
 	}
-	if (payload?.version !== 1 || !Array.isArray(payload.docs)) fail(`${source} is not a v1 search index`);
-	return payload.docs.filter((d) => d.type === "project" || d.type === "post");
+	return parseIndex(payload);
 }
 
 /** Window a long section into overlapping word ranges; short ones stay whole. */
@@ -115,6 +130,13 @@ async function main() {
 	const sql = neon(dbUrl);
 
 	const existing = new Set((await sql`SELECT hash FROM search_chunks`).map((r) => r.hash));
+	// Stale rows are deleted below, so a truncated index would empty search.
+	if (unique.length === 0 || (unique.length < existing.size / 2 && !process.argv.includes("--allow-shrink"))) {
+		fail(
+			`the source yields ${unique.length} chunks against ${existing.size} stored. Nothing was written. ` +
+				"If the content really shrank that much, re-run with --allow-shrink.",
+		);
+	}
 	const missing = unique.filter((c) => !existing.has(c.hash));
 	const { embed } = missing.length > 0 ? await loadEmbedder() : { embed: null };
 	const started = performance.now();
