@@ -11,18 +11,17 @@ import {
 import { formatDate, publishedPosts } from "../posts";
 import "../../projects/[slug]/mdx.css";
 
-type Props = {
-	params: {
-		slug: string;
-	};
-};
+type Params = { slug: string };
+// Next 15: params is a Promise in pages, layouts and generateMetadata.
+type Props = { params: Promise<Params> };
 
-export function generateStaticParams(): Props["params"][] {
+export function generateStaticParams(): Params[] {
 	return publishedPosts.map((p) => ({ slug: p.slug }));
 }
 
-export function generateMetadata({ params }: Props): Metadata {
-	const post = publishedPosts.find((p) => p.slug === params.slug);
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+	const { slug } = await params;
+	const post = publishedPosts.find((p) => p.slug === slug);
 	if (!post) {
 		return {};
 	}
@@ -45,8 +44,9 @@ export function generateMetadata({ params }: Props): Metadata {
 	};
 }
 
-export default function BlogPostPage({ params }: Props) {
-	const post = publishedPosts.find((p) => p.slug === params.slug);
+export default async function BlogPostPage({ params }: Props) {
+	const { slug } = await params;
+	const post = publishedPosts.find((p) => p.slug === slug);
 	if (!post) {
 		notFound();
 	}

@@ -11,15 +11,16 @@ import { projectPageCount } from "../../order";
 export const revalidate = 60;
 export const dynamicParams = false;
 
-type Props = { params: { page: string } };
+// Next 15: params is a Promise in pages and generateMetadata.
+type Props = { params: Promise<{ page: string }> };
 
 export function generateStaticParams() {
 	return staticPageParams(projectPageCount());
 }
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	const count = projectPageCount();
-	const page = parsePageParam(params.page, count);
+	const page = parsePageParam((await params).page, count);
 	if (page === null) return {};
 	return pageMetadata({
 		title: `Projects, page ${page} of ${count}`,
@@ -29,8 +30,8 @@ export function generateMetadata({ params }: Props): Metadata {
 	});
 }
 
-export default function ProjectsPageN({ params }: Props) {
-	const page = parsePageParam(params.page, projectPageCount());
+export default async function ProjectsPageN({ params }: Props) {
+	const page = parsePageParam((await params).page, projectPageCount());
 	if (page === null) notFound();
 	// Called, not <ProjectsListing />: see app/projects/page.tsx.
 	return ProjectsListing({ page });

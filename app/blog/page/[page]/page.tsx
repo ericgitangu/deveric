@@ -9,15 +9,16 @@ import { postPageCount } from "../../posts";
 // Page 1 is /blog itself (next.config.mjs redirects /blog/page/1 there).
 export const dynamicParams = false;
 
-type Props = { params: { page: string } };
+// Next 15: params is a Promise in pages and generateMetadata.
+type Props = { params: Promise<{ page: string }> };
 
 export function generateStaticParams() {
 	return staticPageParams(postPageCount());
 }
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	const count = postPageCount();
-	const page = parsePageParam(params.page, count);
+	const page = parsePageParam((await params).page, count);
 	if (page === null) return {};
 	return pageMetadata({
 		// The blog layout sets a plain-string title, so the root "%s · Eric
@@ -29,8 +30,8 @@ export function generateMetadata({ params }: Props): Metadata {
 	});
 }
 
-export default function BlogPageN({ params }: Props) {
-	const page = parsePageParam(params.page, postPageCount());
+export default async function BlogPageN({ params }: Props) {
+	const page = parsePageParam((await params).page, postPageCount());
 	if (page === null) notFound();
 	return <BlogListing page={page} />;
 }

@@ -8,6 +8,10 @@ const escape = (s: string) =>
 		.replace(/>/g, "&gt;")
 		.replace(/"/g, "&quot;");
 
+// Next 15 no longer caches GET route handlers by default; the feed only
+// changes with a deploy, so keep it prerendered as it was on Next 13.
+export const dynamic = "force-static";
+
 // RSS feed for the blog: lets readers subscribe and lets syndication targets
 // (dev.to "publish from RSS") pull posts with the canonical URL pointing here.
 export function GET() {
