@@ -173,10 +173,11 @@ Every environment variable is optional; without one, the site still builds and r
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | View counts, the Snake leaderboard, the search rate limit and query cache | Builds still succeed and views show 0 |
 | `SEARCH_DATABASE_URL` | Semantic ("Related by topic") results; a **read-only** Postgres role | Search is keyword-only |
 | `SEARCH_INGEST_DATABASE_URL` | `pnpm search:ingest` only; the owner role. Never add it to Vercel | n/a |
+| `SEARCH_WRITER_DATABASE_URL` | Automatic ingest; the `search_writer` role (rows of `search_chunks` only). GitHub Actions secret, and for the fallback Vercel (Sensitive, production) | n/a |
 
 **Semantic search setup** (once): run `db/search-schema.sql` against a Postgres database with pgvector. Create the read-only `search_reader` role in SQL, as the comments in that file describe, and set `SEARCH_DATABASE_URL` to it.
 
-**After content changes**, ingest from the deployed site. It is idempotent: only changed chunks are embedded, and removed ones are deleted.
+**Ingest runs automatically on production deploys.** The primary path is the [Search ingest](.github/workflows/search-ingest.yml) GitHub Action, which runs once the deployment is live. As a fallback for when Actions cannot run, the Vercel production build also ingests after `next build` when `SEARCH_WRITER_DATABASE_URL` is set there; a failure logs `search-ingest-build: WARNING` and does not fail the deploy. Removing that Vercel variable leaves the Action as the only path. After a rollback to an older deployment, or to ingest by hand, run it against the deployed site. It is idempotent: only changed chunks are embedded, and removed ones are deleted.
 
 ```bash
 SEARCH_INGEST_DATABASE_URL=… pnpm search:ingest

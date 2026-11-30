@@ -1,0 +1,41 @@
+# Primary ingest for semantic search: runs once a production deployment of
+# deveric-io is live. The build step (scripts/search-ingest-build.mjs) is the
+# fallback for when Actions cannot run; both are idempotent.
+name: Search ingest
+
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer deployment supersedes an ingest still running for an older one.
+concurrency:
+  group: search-ingest
+  cancel-in-progress: true
+
+jobs:
+  ingest:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Production – deveric-io')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Ingest the live search index
+        env:
+          SEARCH_INGEST_DATABASE_URL: ${{ secrets.SEARCH_WRITER_DATABASE_URL }}
+        run: node scripts/search-ingest.mjs

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "node scripts/fetch-search-model.mjs && next build",
+    "build": "node scripts/fetch-search-model.mjs && next build && node scripts/search-ingest-build.mjs",
     "start": "next start",
     "fmt": "pnpm rome check . --apply-suggested && pnpm rome format . --write",
     "search:ingest": "node scripts/search-ingest.mjs"
