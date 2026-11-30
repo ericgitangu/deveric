@@ -12,7 +12,7 @@ I'm Eric Gitangu. I work on the backend of a mobility/fintech platform. This pos
 
 Several web apps, each with its own copy of the brand mark. A bundled PNG here, a hardcoded storage URL there, a legacy config constant in the backend, and share cards rendered from whichever copy the build happened to see. Changing the mark meant a hunt, and the hunt always missed one. A direct request to a share-card image could still return the previous mark long after the page had moved on.
 
-Nobody files a bug for a stale logo. It shows up in a screenshot someone sends to a customer.
+A stale logo shows up in a screenshot someone sends to a customer.
 
 ## The decision
 
@@ -32,13 +32,13 @@ The installer is deliberately strict:
 - It refuses a manifest that drops a path an older page may still reference.
 - It writes the manifest last, so a half-installed set is never advertised.
 
-Nothing is ever deleted. A rebrand adds a new version, and the old URLs in old emails and cached pages keep working. Storage is cheap. Broken images in a customer's inbox are not.
+Nothing is ever deleted. A rebrand adds a new version, and the old URLs in old emails and cached pages keep working.
 
-## The pointer is short-lived, the content is immortal
+## Cache headers
 
-Cache headers split along that line. Versioned files get a far-future `immutable`. The manifest gets a few minutes.
+Versioned files get a far-future `immutable`. The manifest gets a few minutes.
 
-Because a changed logo always has a new URL, there is nothing to purge. Cache invalidation is solved by never reusing a name.
+Because a changed logo always has a new URL, there is nothing to purge.
 
 ## A small API in front of it
 
@@ -50,7 +50,7 @@ Clients say "this brand, this variant, this size". They never learn the hash.
 
 A unit test scans the tree for hardcoded logo paths, legacy logo constants and dead storage URLs. Existing offenders sit in an allow-list that only shrinks, the same ratchet idea as in [a lint baseline that can only shrink](/blog/lint-baseline-that-only-shrinks). A new offender fails the build.
 
-That is the part that keeps it a source of truth. Without it, the store is just one more copy.
+Without the guard, the store is just one more copy.
 
 ## Deploy: additive, so it never rolls the release back
 
@@ -60,7 +60,7 @@ If that fails, it logs and raises an alert. It does not roll the release back. T
 
 ## Three bugs my own tests found
 
-1. **A manifest that was not in git.** The repo's ignore rule for JSON files swallowed the manifest and the master list. The store test passed on my machine, and only where those untracked files existed. The ignore rule now excepts those exact paths, and the lesson is to run the test on a clean checkout, because that is the only honest place to run it.
+1. **A manifest that was not in git.** The repo's ignore rule for JSON files swallowed the manifest and the master list. The store test passed on my machine, and only where those untracked files existed. The ignore rule now excepts those exact paths. The test belongs on a clean checkout.
 2. **A guard that read half the config.** Staging deliberately makes every asset non-cacheable. The header check read only the virtual-host file, so an include of the immutable snippet slipped past it. It now reads every snippet the host includes, and fails on an include the installer does not manage.
 3. **A folder name that tripped an unrelated guard.** The built set sat in a directory name the pre-commit check treats as regenerable build output. These files are reviewed, versioned assets, so I renamed the folder instead of weakening the check.
 
@@ -71,13 +71,5 @@ The apps stop bundling their own copy and point at the central route. The build 
 ## Where it stands
 
 The backend half (store, API, edge headers, deploy step, drift guard) went out in a production release and is live. The front-end switch is queued for the next release.
-
-## Takeaways
-
-- A logo is data with consumers. Give it a registry, not copies.
-- Name by content and caches stop being your problem.
-- Short-lived pointer, immortal content.
-- Make duplication fail in CI.
-- Run the test on a clean checkout.
 
 The generic pattern, with a self-test, is in [this gist](https://gist.github.com/ericgitangu/28bb5dbc0bf721e912543abb7dcd93b0).

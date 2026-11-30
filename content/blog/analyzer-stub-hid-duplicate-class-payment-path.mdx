@@ -22,7 +22,6 @@ So: a latent bug in code with no caller. Tests green, deploys fine, nobody paged
 
 The analyzer had its own reason to stay calm. It had been given a stub for the SDK, a hand-written signature file naming the class and the one static method the call sites used. A stub replaces the real declaration at every call. The tool saw one class with that name, with the method it expected, and moved on. There were two classes. It was shown the one that did not exist at runtime.
 
-A stub is a promise to the analyzer. This one promised the wrong thing, and the analyzer believed it.
 
 ## What I didn't do in this patch
 
@@ -52,36 +51,25 @@ A generic version is in the gist at the end.
 
 With the stub no longer shadowing it, the analyzer read the wrapper as itself for the first time. A few dozen blocking findings, every one in that file.
 
-The rule I set: no suppressions, no new baseline entries. That turned a pile of findings into a code review.
+The rule I set: no suppressions, no new baseline entries.
 
 - A property created on the fly in the constructor. Declared it.
 - SDK docs promise a generic object, but the calls build a named class. Annotated what they really build, and checked with reflection that the methods we call exist. None of those was a runtime fault.
 - Two reads that belonged to our controller base, not the parent the code named.
 - An equals-true test and a non-empty test on the same value, in the same condition, twice.
-- The interesting one: an inner check on "was it captured" nested inside an outer check on the same value being non-empty. The inner else could never run. I removed the inner test and the dead branch. The body is unchanged.
+- An inner check on "was it captured" nested inside an outer check on the same value being non-empty. The inner else could never run. I removed the inner test and the dead branch. The body is unchanged.
 
 ## The guard that was a literal
 
 Two guards on a flag were reported as redundant, because the flag was defined as the literal `true`.
 
-The tempting fix is to delete the guards. But that flag is a kill switch on a money update, and it stays. The analyzer was right that something lied. The lie was the constant, not the guard.
+The tempting fix is to delete the guards. But that flag is a kill switch on a money update, and it stays. The analyzer was right that something was wrong. The constant was the problem, not the guard.
 
 So the flag is now read from the environment. Unset, empty or anything unrecognised means on, exactly as before. Only an explicit off value turns it off. A test went in red first, then green. Production behaviour: unchanged.
 
 ## It shipped
 
-The release went to production the next day and stayed quiet, which is the nicest thing a payment change can do.
-
-## Takeaways
-
-- A stub that names a class your project also defines replaces the real class. Every call to it goes unchecked.
-- Fixing the tool's blind spot and fixing what it was hiding are separate jobs. Land them as separate commits.
-- "Nothing calls it" is a reach analysis, not a fix. Write the analysis down, then fix it anyway.
-- Zero new suppressions forces you to read the code.
-- A redundant guard next to a constant `true` usually means the constant is the bug.
-- Test load-time failures in a fresh process, in every order.
-
-Two classes, one name: an identity crisis with a stack trace, and the only one I have been glad to find.
+The release went to production the next day and stayed quiet.
 
 The generic pattern, with a self-test, is in [this gist](https://gist.github.com/ericgitangu/ff788b0461d793ae1b1e6915adb3a2f6).
 

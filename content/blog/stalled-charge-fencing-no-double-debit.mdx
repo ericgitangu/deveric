@@ -35,7 +35,7 @@ That question has three answers, not two:
 - **Provably no** (there is no plan, or no trace of the debit): release the claim and charge fresh.
 - **Can't tell**: move nothing, raise a reconcile flag a human will see, answer "try again".
 
-A failed read is not a "no". If the lookup faults, the request is refused. Unknown never gets rounded to the convenient answer.
+A failed read is not a "no". If the lookup faults, the request is refused.
 
 ## Problem two: the first attempt wasn't dead
 
@@ -51,7 +51,7 @@ The sequence:
 
 The failing test showed exactly that: one fare, two debits. "No debit on record" was true when B looked. It just wasn't going to stay true.
 
-This is the classic zombie-worker problem. A timeout is a guess about another process, and you can't build money rules on a guess. You need a write that makes the guess true.
+This is the zombie-worker problem. A timeout is a guess about another process, and you can't build money rules on a guess. You need a write that makes the guess true.
 
 ## The fence
 
@@ -115,28 +115,18 @@ Two smaller rules hold the fence up:
 
 ## Rejected alternatives
 
-- **A longer grace period.** It makes the race rarer and every honest retry slower. Rare is not a property you want on a debit.
+- **A longer grace period.** It makes the race rarer and every honest retry slower. Rare is still possible on a debit.
 - **A lock with a TTL.** It's the same guess with a different name. The holder can stall past the TTL and still believe it holds the lock.
 - **Reverse the second debit afterwards.** Compensation is a fine tool, but the customer has already seen a wrong balance, and now the reversal is a money path that can fail too.
 
 ## Trade-offs I accepted
 
-- **One extra write per charge.** The marker costs a round trip on the happy path. A double debit costs a refund, a support ticket and some trust.
-- **Some charges wait for a human.** In the unprovable case the system refuses instead of deciding. That is slower for one customer and correct for all of them.
+- **One extra write per charge.** The marker costs a round trip on the happy path. A double debit costs a refund and a support ticket.
+- **Some charges wait for a human.** In the unprovable case the system refuses instead of deciding. That is slower for that customer.
 
 ## Where it is
 
 The resume rule and the marker fence are live in production. The next step is built and tested but not live yet: putting the fence inside the debit write's own condition, so even an attempt that got past the marker can't move money after a takeover.
-
-## Takeaways
-
-- A timeout tells you a request is late. It never tells you it's dead.
-- Before taking over someone's work, make a write that stops them from finishing it.
-- "Did it land?" has three answers. Treat "can't tell" as its own case, and never as "no".
-- Stamp the plan before the money moves, and mint ids up front so the last step is idempotent.
-- If you no longer own the claim, don't release it.
-
-Retries are how you get reliability. Fences are how you survive the retries.
 
 ---
 

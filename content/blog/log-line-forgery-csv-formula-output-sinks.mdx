@@ -10,7 +10,7 @@ I'm Eric Gitangu. I work on the backend of a mobility/fintech platform. This pos
 
 ## The problem
 
-Ask a team where they escape untrusted text and you get two answers: SQL and HTML. Those sinks have twenty years of bruises behind them. Two others in our backend did not.
+Ask a team where they escape untrusted text and you get two answers: SQL and HTML. Two other sinks in our backend were not escaped.
 
 **The log file.** Our logger already masked contact data. It did not touch line breaks. Some log messages carry text that came from a request, and a line break in that text ends the real entry and starts a new line. The new line can say anything, including a level and a timestamp:
 
@@ -19,7 +19,7 @@ ERROR - 2026-01-01 10:00:00 --> check failed (type=Notification
 ERROR - 2026-01-01 10:00:01 --> something that never happened)
 ```
 
-A person might spot that. The error scanner, the monitor and the log shipper would not. They read lines, and they trust them.
+A person might spot that. The error scanner, the monitor and the log shipper would not. They read lines and trust them.
 
 **The spreadsheet.** Admin exports are CSV files. A cell that starts with `=` is a formula when someone opens the file in a spreadsheet. We knew that and had a guard. In fact we had three guards, in three exporters.
 
@@ -35,7 +35,7 @@ The three guards did not agree on what a formula looks like.
 
 So `" =1+1"`, with one leading space, passed two of the three. So did a leading `|` or `%`. Nobody decided that. The rule was copied, one copy was improved, and the others stayed where they were.
 
-The fix was dull, which is how I like security fixes. The two weaker guards now apply the reference set, and each has its own test. I did not merge the three into one function in this release.
+The two weaker guards now apply the reference set, and each has its own test. I did not merge the three into one function in this release.
 
 I also kept the original first-character branch exactly as it was, so a lone `-5` is still written as text. That means a negative number passed as a string arrives with an apostrophe. It did before, too. A security fix was not the place to change it.
 
@@ -92,28 +92,17 @@ def log_token(value: str, limit: int = 40) -> str:
 
 Every place that component logs the code now goes through it.
 
-## A bonus bug: the key name
+## A log key the mask refused
 
 The same day, the log field itself caused trouble. The key I had logged the code under looked, to our evidence-masking rule, like an identifier it must hide. The collector did the safe thing and refused every log that held a code.
 
 The values were provider message codes, never an identifier. I renamed the key and left the mask rule alone. Tests pin both.
 
-Loosening the mask would have been the faster fix and the wrong one. A mask that refuses too much is doing its job. The field name was mine to change.
+I did not loosen the mask. The field name was the thing to change.
 
 ## Where it is
 
 Both passes are in the release now running in production.
-
-## Takeaways
-
-- List your sinks, not only your inputs. A log file and a CSV file are interpreters too.
-- If a machine reads your log by line, a line break is a delimiter. Treat it like one.
-- Escape prose. Allow-list tokens.
-- A choke point protects only what passes through it. Go looking for the writers that walk around it.
-- A security rule copied three times is three rules. Pin every copy with the same test cases.
-- When a fail-closed mask blocks your log, rename the field before you touch the mask.
-
-Logs should record history, not take dictation.
 
 ---
 

@@ -35,7 +35,7 @@ One person often commits under more than one identity, and being told you clobbe
 
 ## Noise
 
-A gate that cries wolf gets switched off, so some noise has to be filtered. Every filter is also a blind spot, so each deserves the same review as the gate. A move between files still asks for a sentence, a cost I accepted.
+Some noise has to be filtered, or the gate gets switched off. Every filter is also a blind spot and gets the same review as the gate. A move between files still asks for a sentence. I accepted that cost.
 
 ## Explaining a removal
 
@@ -58,7 +58,7 @@ A path, optionally a fragment of the line, then a reason. An entry with no reaso
 
 The first placement was obvious: inside the merge step, beside the check for breaking changes to the public API. It worked, and it was late. For a release made of many branches, the first time anything compared the whole release with its destination was the merge rehearsal. That is where removals and contract breaks showed up.
 
-The fix was not a second, lighter copy of the check. Copies drift, and then "it passed locally" starts meaning something. A small preflight script calls the same two gates the merge step calls, and it now runs ahead of the slow stages in the full gate run, and first in the batch check on a release branch.
+The fix was not a second, lighter copy of the check. Copies drift. A small preflight script calls the same two gates the merge step calls, and it now runs ahead of the slow stages in the full gate run, and first in the batch check on a release branch.
 
 Its rules:
 
@@ -71,14 +71,6 @@ The test builds a real git repository in which one author's line is removed by a
 ## What it cannot do
 
 It does not know intent. It cannot tell a good deletion from a bad one, and it will not notice a fix that was broken by *adding* a line. It turns a silent removal into a written claim, and a reviewer still has to read the claim.
-
-## Takeaways
-
-- Diff the merge result against the destination, not the branch against its past.
-- Authorship and age are cheap signals for "someone should be asked".
-- Ask for the reason in writing.
-- A report about deleted content should point at it, not quote it.
-- When a gate is too late, move the same gate earlier. Do not write a second one.
 
 A generic version, with a self-test, is in [this gist](https://gist.github.com/ericgitangu/b45f93d13b6cb9fbe0387660a643efb4).
 

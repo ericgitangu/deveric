@@ -53,11 +53,9 @@ The card file had a validator with a top-up branch, and the limit check lived in
 
 The live card top-up routes don't call that validator. They call a different one, which only checks that the fields are present. The branch I fixed had one caller, the payout path, and payout never asks for the top-up branch.
 
-So the live card top-up had no limit check of ours. Not before my fix and not after it. Any amount went on to the card provider. The release note for that morning says it in plain words: the card half was written into a function nothing calls.
+So the live card top-up had no limit check of ours. Not before my fix and not after it. Any amount went on to the card provider. The release note for that morning says the card half was written into a function nothing calls.
 
-Nothing broke. Nothing got fixed either.
-
-My tests were honest about what they tested. They called the method. Nobody asked the route.
+My tests called the method. None of them went through the route.
 
 ## The decision
 
@@ -109,20 +107,10 @@ Two more of the same family turned up while I was in there:
 - No server errors in the window after activation.
 - The source check gained the rail file it was missing. Two rails owned by another workstream are still outside it.
 
-Limits, so I don't oversell it:
+Limits:
 
-- The source check proves a file calls the resolver. It does not prove the live route does. That is the exact gap I fell into.
+- The source check proves a file calls the resolver. It does not prove the live route does. That is the gap I fell into.
 - The card routes have a route-level test now. I'm not claiming that for every rail.
-
-## Takeaways
-
-- A test that calls a method proves the method. It says nothing about who calls it.
-- On a money path, write at least one test that enters through the route.
-- Blank, zero and "not set" are three different things until one function says otherwise.
-- Refuse before you claim, lock or call out.
-- Delete the dead copy. Otherwise someone will fix it again.
-
-Dead code passes every test you write for it. It has nothing to lose.
 
 ---
 
