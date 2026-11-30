@@ -3,7 +3,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Inter } from "next/font/google";
 import LocalFont from "next/font/local";
-import { Metadata } from "next";
+import { Metadata, Viewport } from "next";
 import { SnackbarProvider } from "@/context/SnakebarContext";
 import { HapticSnackbarProvider } from "@/context/HapticSnackbarContext";
 import { PWAInstallPrompt } from "./components/PWAInstallPrompt";
@@ -17,6 +17,12 @@ import {
 	jsonLdScript,
 } from "./lib/structured-data";
 import { SITE_NAME, SITE_URL, TWITTER_HANDLE } from "./lib/seo";
+
+// Next 14+ reads themeColor from the viewport export; Next 15 ignores it
+// inside metadata, which would drop <meta name="theme-color">.
+export const viewport: Viewport = {
+	themeColor: "#3b82f6",
+};
 
 export const metadata: Metadata = {
 	metadataBase: new URL(SITE_URL),
@@ -51,7 +57,6 @@ export const metadata: Metadata = {
 	applicationName: "Eric Gitangu — Portfolio",
 	category: "technology",
 	manifest: "/manifest.json",
-	themeColor: "#3b82f6",
 	appleWebApp: {
 		capable: true,
 		statusBarStyle: "black-translucent",

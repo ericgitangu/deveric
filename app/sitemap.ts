@@ -27,15 +27,16 @@ const staticPages: StaticEntry[] = [
 	{ path: "/fun", changeFrequency: "monthly", priority: 0.5 },
 ];
 
-function resolveBase(): string {
-	const h = headers();
+// Next 15: headers() is async.
+async function resolveBase(): Promise<string> {
+	const h = await headers();
 	const host = h.get("x-forwarded-host") ?? h.get("host") ?? "developer.ericgitangu.com";
 	const proto = h.get("x-forwarded-proto") ?? "https";
 	return `${proto}://${host}`;
 }
 
-export default function sitemap(): MetadataRoute.Sitemap {
-	const base = resolveBase();
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+	const base = await resolveBase();
 	// Published projects only (unpublished MDX used to leak in via fs scan).
 	// lastModified from frontmatter `date`: file mtime on Vercel is the clone
 	// time, so it changed every deploy and told Google nothing.

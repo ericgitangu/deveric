@@ -20,7 +20,10 @@ export default async function incr(req: NextRequest): Promise<NextResponse> {
 	if (!slug) {
 		return new NextResponse("Slug not found", { status: 400 });
 	}
-	const ip = req.ip;
+	// Next 15 removed NextRequest.ip; Vercel puts the client address in x-real-ip.
+	const ip =
+		req.headers.get("x-real-ip") ??
+		req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
 	if (ip) {
 		// Hash the IP in order to not store it directly in your db.
 		const buf = await crypto.subtle.digest(
