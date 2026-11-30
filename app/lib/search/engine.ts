@@ -21,6 +21,8 @@ export type SearchHit = {
 	terms: string[];
 	/** Excerpt around the first body match, or null when the match is in the title/description. */
 	snippet: string | null;
+	/** Index into doc.sections of the section holding that excerpt. */
+	section: number | null;
 	/** "related" = found only by meaning, not by the words typed. */
 	kind: "match" | "related";
 };
@@ -97,18 +99,22 @@ function buildEngine(payload: SearchIndexPayload): Engine {
 		return results.slice(0, limit).flatMap((r) => {
 			const doc = docs.get(String(r.id));
 			if (!doc) return [];
-			return [{ doc, terms: r.terms, snippet: snippetFor(doc, r.terms), kind: "match" as const }];
+			const at = snippetFor(doc, r.terms);
+			return [{ doc, terms: r.terms, snippet: at?.snippet ?? null, section: at?.section ?? null, kind: "match" as const }];
 		});
 	};
 
 	return { docs, lexical };
 }
 
-/** ~160 characters of body text around the first matched term. */
-function snippetFor(doc: SearchDoc, terms: string[]): string | null {
+/** ~160 characters of body text around the first matched term, and its section. */
+function snippetFor(
+	doc: SearchDoc,
+	terms: string[],
+): { snippet: string; section: number } | null {
 	const inHeader = (s: string) => terms.some((t) => s.toLowerCase().includes(t));
 	if (inHeader(doc.title) || inHeader(doc.description)) return null;
-	for (const section of doc.sections) {
+	for (const [index, section] of doc.sections.entries()) {
 		const lower = section.text.toLowerCase();
 		const at = terms
 			.map((t) => lower.indexOf(t))
@@ -126,7 +132,10 @@ function snippetFor(doc: SearchDoc, terms: string[]): string | null {
 			if (space > at) end = space;
 		}
 		const body = section.text.slice(start, end).trim();
-		return `${start > 0 ? "…" : ""}${body}${end < section.text.length ? "…" : ""}`;
+		return {
+			snippet: `${start > 0 ? "…" : ""}${body}${end < section.text.length ? "…" : ""}`,
+			section: index,
+		};
 	}
 	return null;
 }
@@ -181,7 +190,7 @@ export function mergeResults(
 		.filter((s) => !lexicalIds.has(s.id))
 		.flatMap((s) => {
 			const doc = engine.docs.get(s.id);
-			return doc ? [{ doc, terms: [], snippet: null, kind: "related" as const }] : [];
+			return doc ? [{ doc, terms: [], snippet: null, section: null, kind: "related" as const }] : [];
 		})
 		.slice(0, relatedLimit);
 	return { matches: fused, related };

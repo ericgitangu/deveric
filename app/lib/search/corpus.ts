@@ -1,3 +1,4 @@
+import GithubSlugger from "github-slugger";
 import { allProjects } from "contentlayer/generated";
 import { publishedPosts } from "@/blog/posts";
 import type { SearchDoc, SearchSection } from "./types";
@@ -70,21 +71,27 @@ const STATIC_PAGES: Omit<SearchDoc, "id" | "type" | "sections" | "date" | "tags"
 export function mdxToSections(raw: string): SearchSection[] {
 	const withoutCode = raw.replace(/```[\s\S]*?```/g, "\n").replace(/~~~[\s\S]*?~~~/g, "\n");
 	const sections: SearchSection[] = [];
+	// Same slugger and version as rehype-slug (contentlayer.config.js), fed
+	// every heading in document order so duplicate headings get the same -1,
+	// -2 suffixes the rendered page uses.
+	const slugger = new GithubSlugger();
 	let heading: string | null = null;
+	let anchor: string | null = null;
 	let buffer: string[] = [];
 
 	const flush = () => {
 		const text = cleanInline(buffer.join(" "));
-		if (text.length > 0) sections.push({ heading, text });
+		if (text.length > 0) sections.push({ heading, anchor, text });
 		buffer = [];
 	};
 
 	for (const line of withoutCode.split("\n")) {
 		if (/^\s*(import|export)\s/.test(line)) continue;
-		const h = /^\s*#{1,4}\s+(.+?)\s*#*\s*$/.exec(line);
+		const h = /^\s*#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
 		if (h) {
 			flush();
 			heading = cleanInline(h[1]) || null;
+			anchor = heading ? slugger.slug(heading) : null;
 			continue;
 		}
 		buffer.push(line);

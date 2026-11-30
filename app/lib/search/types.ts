@@ -10,6 +10,8 @@ export type SearchDocType = "project" | "post" | "page";
 export type SearchSection = {
 	/** Heading the text sits under, or null for the intro before any heading. */
 	heading: string | null;
+	/** The heading's id on the rendered page (rehype-slug), for /url#anchor links. */
+	anchor: string | null;
 	text: string;
 };
 

@@ -9,6 +9,7 @@ import {
 	loadEngine,
 	mergeResults,
 } from "@/lib/search/engine";
+import type { SearchDoc } from "@/lib/search/types";
 
 const SEMANTIC_MIN_CHARS = 3;
 const SEMANTIC_DEBOUNCE_MS = 300;
@@ -26,6 +27,8 @@ export type SiteSearch = {
 	related: SearchHit[];
 	/** True while the semantic layer has not answered for the current query. */
 	relatedPending: boolean;
+	/** A document from the loaded index by id (undefined until it loads). */
+	getDoc: (id: string) => SearchDoc | undefined;
 };
 
 export function useSiteSearch(
@@ -77,6 +80,8 @@ export function useSiteSearch(
 		};
 	}, [engine, trimmed, scope]);
 
+	const getDoc = useCallback((id: string) => engine?.docs.get(id), [engine]);
+
 	const { matches, related } = useMemo(() => {
 		if (!engine) return { matches: [], related: [] };
 		// Ignore a semantic answer that belongs to an earlier query.
@@ -96,5 +101,6 @@ export function useSiteSearch(
 			engine !== null &&
 			trimmed.length >= SEMANTIC_MIN_CHARS &&
 			semantic?.query !== trimmed,
+		getDoc,
 	};
 }

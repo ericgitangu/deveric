@@ -56,6 +56,9 @@ importers:
       framer-motion:
         specifier: ^10.12.17
         version: 10.12.17(react-dom@18.2.0(react@18.2.0))(react@18.2.0)
+      github-slugger:
+        specifier: 2.0.0
+        version: 2.0.0
       lucide-react:
         specifier: ^0.127.0
         version: 0.127.0(react@18.2.0)

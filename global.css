@@ -54,3 +54,17 @@
   .vcard-entrance { animation: vcard-nudge-mobile 1s ease-out 2s both; }
 }
 
+
+/* Site search palette (app/components/search/CommandPalette.tsx): one short
+   fade-and-settle when it opens, nothing else; none under reduced motion. */
+@keyframes site-search-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+dialog.site-search[open] { animation: site-search-in 140ms ease-out; }
+dialog.site-search[open]::backdrop { animation: site-search-backdrop-in 140ms ease-out; }
+@keyframes site-search-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  dialog.site-search[open],
+  dialog.site-search[open]::backdrop { animation: none; }
+}

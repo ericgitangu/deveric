@@ -26,6 +26,7 @@
     "contentlayer": "^0.3.3",
     "esbuild": "0.17.0",
     "framer-motion": "^10.12.17",
+    "github-slugger": "2.0.0",
     "lucide-react": "^0.127.0",
     "markdown-wasm": "^1.2.0",
     "minisearch": "^7.2.0",
