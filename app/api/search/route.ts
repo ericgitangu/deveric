@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { redis } from "@/lib/redis";
+import { redis, redisConfigured } from "@/lib/redis";
 import {
 	EMBEDDING_DIMENSIONS,
-	EMBEDDING_MODEL,
+	MODEL_KEY,
 	embedQuery,
 	hybridSearch,
-	semanticConfig,
+	semanticDatabaseUrl,
 } from "@/lib/search/semantic";
 import type { SemanticResponse } from "@/lib/search/types";
 
@@ -41,31 +41,51 @@ const off = (reason: Extract<SemanticResponse, { semantic: false }>["reason"]): 
 });
 
 /**
- * Fixed one-minute window per client IP. Fails open if Redis is down: the
- * cost guard is weaker for that window, but search keeps working (each
- * embedding costs ~$0.000001, and repeated queries hit the embedding cache).
+ * Fixed one-minute window per client IP. Embeddings run on our own function
+ * CPU (no per-call bill), so this guards CPU time and the database, not
+ * spend. Fails open if Redis is down: search keeps working, unthrottled for
+ * that window, and repeated queries still hit the embedding cache.
  */
 async function overLimit(ip: string): Promise<boolean> {
+	if (!redisConfigured()) return false;
 	const key = `ratelimit:search:${ip}:${Math.floor(Date.now() / 60_000)}`;
 	try {
-		const count = await redis.incr(key);
-		if (count === 1) await redis.expire(key, 120);
+		const count = await withTimeout(redis.incr(key));
+		if (count === 1) await withTimeout(redis.expire(key, 120));
 		return count > RATE_LIMIT_PER_MINUTE;
 	} catch {
 		return false;
 	}
 }
 
-async function cachedEmbedding(normalized: string, token: string): Promise<number[]> {
-	const key = `search:embedding:${EMBEDDING_MODEL}:${EMBEDDING_DIMENSIONS}:${normalized}`;
-	try {
-		const hit = await redis.get<number[]>(key);
-		if (Array.isArray(hit) && hit.length === EMBEDDING_DIMENSIONS) return hit;
-	} catch {
-		// Cache unavailable: embed directly.
+/**
+ * Redis is an optimisation here (rate limit, embedding cache), never a
+ * dependency: the Upstash client retries for ~25 s before giving up (observed
+ * locally with no credentials), so every call is capped. The abandoned call
+ * may keep retrying in the background until the client gives up.
+ */
+const REDIS_TIMEOUT_MS = 250;
+function withTimeout<T>(promise: Promise<T>): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timeout = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => reject(new Error("redis timeout")), REDIS_TIMEOUT_MS);
+	});
+	return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function cachedEmbedding(normalized: string): Promise<number[]> {
+	const key = `search:embedding:${MODEL_KEY}:${EMBEDDING_DIMENSIONS}:${normalized}`;
+	if (redisConfigured()) {
+		try {
+			const hit = await withTimeout(redis.get<number[]>(key));
+			if (Array.isArray(hit) && hit.length === EMBEDDING_DIMENSIONS) return hit;
+		} catch {
+			// Cache unavailable or slow: embed directly.
+		}
 	}
-	const vector = await embedQuery(normalized, token);
-	redis.set(key, vector, { ex: EMBEDDING_CACHE_TTL_S }).catch(() => undefined);
+	const vector = await embedQuery(normalized);
+	// Fire and forget: a slow or missing cache never delays the answer.
+	if (redisConfigured()) redis.set(key, vector, { ex: EMBEDDING_CACHE_TTL_S }).catch(() => undefined);
 	return vector;
 }
 
@@ -77,8 +97,8 @@ export async function GET(request: NextRequest) {
 		return reply(off("invalid"), 400);
 	}
 
-	const config = semanticConfig(request.headers.get("x-vercel-oidc-token"));
-	if (!config) return reply(off("not_configured"));
+	const databaseUrl = semanticDatabaseUrl();
+	if (!databaseUrl) return reply(off("not_configured"));
 
 	// Only projects and posts are embedded; fixed pages are lexical-only.
 	if (type === "page") return reply({ semantic: true, results: [] }, 200, true);
@@ -87,9 +107,9 @@ export async function GET(request: NextRequest) {
 	if (await overLimit(ip)) return reply(off("rate_limited"), 429);
 
 	try {
-		const vector = await cachedEmbedding(normalized, config.gatewayToken);
+		const vector = await cachedEmbedding(normalized);
 		const results = await hybridSearch(
-			config.databaseUrl,
+			databaseUrl,
 			normalized,
 			vector,
 			type === "all" ? null : (type as "project" | "post"),

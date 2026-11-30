@@ -2,31 +2,32 @@
 // Embeds published projects and posts into Postgres for /api/search.
 //
 // Reads the same /search-index.json the site serves, so semantic search
-// indexes exactly what lexical search does. Idempotent: chunks are keyed by
-// sha256(model | dimensions | embedded text); unchanged chunks are skipped,
-// new ones embedded, and chunks that no longer exist are deleted.
+// indexes exactly what lexical search does, and embeds with the same
+// self-hosted model the site uses for queries (app/lib/search/embedder.mjs:
+// bge-small-en-v1.5 on onnxruntime-web; free, runs on this machine).
+// Idempotent: chunks are keyed by sha256(model | dimensions | embedded text);
+// unchanged chunks are skipped, new ones embedded, and chunks that no longer
+// exist are deleted.
 //
 // Run it after a deploy that changes content (it never runs inside the
-// Vercel build, so a build cannot fail on the database or the gateway):
+// Vercel build, so a build cannot fail on the database):
 //
-//   SEARCH_INGEST_DATABASE_URL=… AI_GATEWAY_API_KEY=… node scripts/search-ingest.mjs
+//   SEARCH_INGEST_DATABASE_URL=… node scripts/search-ingest.mjs
 //   node scripts/search-ingest.mjs --source http://localhost:3123/search-index.json
 //   node scripts/search-ingest.mjs --dry-run      # chunk and count, no writes
 //
 // SEARCH_INGEST_DATABASE_URL is the owner role. It stays on the machine that
-// runs this script and is never added to Vercel.
+// runs this script (Keychain item deveric-search-owner-db-url, or .env) and
+// is never added to Vercel.
 
 import { createHash } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
+import { MODEL, MODEL_KEY, loadEmbedder } from "../app/lib/search/embedder.mjs";
 
-// Must match app/lib/search/semantic.ts and vector(512) in db/search-schema.sql.
-const MODEL = "openai/text-embedding-3-small";
-const DIMENSIONS = 512;
-const GATEWAY = "https://ai-gateway.vercel.sh/v1/embeddings";
 const DEFAULT_SOURCE = "https://developer.ericgitangu.com/search-index.json";
 const CHUNK_WORDS = 300;
 const OVERLAP_WORDS = 40;
-const EMBED_BATCH = 64;
+const EMBED_BATCH = 16;
 
 function arg(name) {
 	const i = process.argv.indexOf(name);
@@ -66,7 +67,7 @@ function chunk(doc) {
 		// The title and heading travel with every chunk so a chunk read alone
 		// still says what it is about.
 		const embedText = `${doc.title} › ${heading ?? "Overview"}\n${body}`;
-		const hash = createHash("sha256").update(`${MODEL}|${DIMENSIONS}|${embedText}`).digest("hex");
+		const hash = createHash("sha256").update(`${MODEL_KEY}|${MODEL.dimensions}|${embedText}`).digest("hex");
 		chunks.push({ hash, type: doc.type, slug: doc.slug, title: doc.title, url: doc.url, heading, body, embedText });
 	};
 	add("Summary", [doc.description, doc.tags.length ? `Tags: ${doc.tags.join(", ")}` : ""].filter(Boolean).join("\n"));
@@ -76,46 +77,29 @@ function chunk(doc) {
 	return chunks;
 }
 
-async function embed(texts, token) {
-	const res = await fetch(GATEWAY, {
-		method: "POST",
-		headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-		body: JSON.stringify({ model: MODEL, input: texts, dimensions: DIMENSIONS }),
-	});
-	if (!res.ok) fail(`embeddings answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
-	const body = await res.json();
-	const vectors = (body.data ?? []).sort((a, b) => a.index - b.index).map((d) => d.embedding);
-	if (vectors.length !== texts.length || vectors.some((v) => !Array.isArray(v) || v.length !== DIMENSIONS)) {
-		fail(`embeddings response did not hold ${texts.length} vectors of ${DIMENSIONS} dimensions`);
-	}
-	return { vectors, tokens: body.usage?.total_tokens ?? body.usage?.prompt_tokens ?? 0 };
-}
-
 async function main() {
 	const docs = await loadDocs();
 	const chunks = docs.flatMap(chunk);
 	// Two identical chunks (e.g. a repeated boilerplate paragraph) share a hash.
 	const unique = [...new Map(chunks.map((c) => [c.hash, c])).values()];
-	const words = unique.reduce((n, c) => n + c.embedText.split(/\s+/).length, 0);
-	process.stdout.write(
-		`search-ingest: ${docs.length} documents → ${unique.length} chunks (~${Math.round(words * 1.35)} tokens if all were new) from ${source}\n`,
-	);
+	process.stdout.write(`search-ingest: ${docs.length} documents → ${unique.length} chunks from ${source} (model ${MODEL_KEY})\n`);
 	if (dryRun) return;
 
 	const dbUrl = process.env.SEARCH_INGEST_DATABASE_URL?.trim();
-	const token = process.env.AI_GATEWAY_API_KEY?.trim();
 	if (!dbUrl) fail("SEARCH_INGEST_DATABASE_URL is not set");
-	if (!token) fail("AI_GATEWAY_API_KEY is not set");
 	const sql = neon(dbUrl);
 
 	const existing = new Set((await sql`SELECT hash FROM search_chunks`).map((r) => r.hash));
 	const missing = unique.filter((c) => !existing.has(c.hash));
-	let tokens = 0;
+	const { embed } = missing.length > 0 ? await loadEmbedder() : { embed: null };
+	const started = performance.now();
 
 	for (let i = 0; i < missing.length; i += EMBED_BATCH) {
 		const batch = missing.slice(i, i + EMBED_BATCH);
-		const { vectors, tokens: used } = await embed(batch.map((c) => c.embedText), token);
-		tokens += used;
+		const vectors = await embed(batch.map((c) => c.embedText), "passage");
+		if (vectors.length !== batch.length || vectors.some((v) => v.length !== MODEL.dimensions)) {
+			fail(`embedder returned ${vectors.length} vectors for ${batch.length} chunks`);
+		}
 		const col = (key) => batch.map((c) => c[key]);
 		// One round trip per batch: parallel arrays unnested into rows.
 		await sql`
@@ -135,7 +119,7 @@ async function main() {
 	const deleted = await sql`DELETE FROM search_chunks WHERE NOT (hash = ANY(${keep}::text[])) RETURNING id`;
 	const [{ count }] = await sql`SELECT count(*)::int AS count FROM search_chunks`;
 	process.stdout.write(
-		`search-ingest: done. new=${missing.length} unchanged=${unique.length - missing.length} deleted=${deleted.length} rows=${count} tokens=${tokens}\n`,
+		`search-ingest: done in ${Math.round((performance.now() - started) / 1000)}s. new=${missing.length} unchanged=${unique.length - missing.length} deleted=${deleted.length} rows=${count}\n`,
 	);
 }
 
