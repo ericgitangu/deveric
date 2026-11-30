@@ -15,3 +15,11 @@ export const redis = new Redis({
   url: (process.env.UPSTASH_REDIS_REST_URL ?? "").trim(),
   token: (process.env.UPSTASH_REDIS_REST_TOKEN ?? "").trim(),
 });
+
+/** True when both Upstash env vars are set (after trimming). */
+export function redisConfigured(): boolean {
+  return (
+    (process.env.UPSTASH_REDIS_REST_URL ?? "").trim() !== "" &&
+    (process.env.UPSTASH_REDIS_REST_TOKEN ?? "").trim() !== ""
+  );
+}
