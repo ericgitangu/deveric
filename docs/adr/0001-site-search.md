@@ -52,3 +52,34 @@ Option 2.
 - The corpus passes about 50k chunks: add an HNSW index.
 - The index file passes about 1 MB: ship a prebuilt index.
 - Related results look noisy or thin in real use: tune `MAX_VECTOR_DISTANCE`.
+
+## Addendum (2026-11-30): palette design and keyboard map
+
+**Design.** The palette borrows the site's own vocabulary rather than a generic command-bar kit.
+- **The query is a headline.** Typed text is set in Cal Sans at display size. When empty, an outlined "Search" placeholder echoes the outlined page titles.
+- **Blue means "you are here", nothing else.** The active row carries a blue radial spotlight, the same treatment the project cards use for the pointer, and it glides between rows. Matched words and the section holding a match are the only other blue.
+- **Preview before the click (desktop).** The preview shows the active result's kind, date, summary and sections. Each section links to the rendered heading id; the corpus slugs headings with `github-slugger@2.0.0`, the version `rehype-slug` uses, and all 459 anchors were checked against the rendered pages. The section holding the match is marked.
+- **Keys are taught where they're used.** Go-to rows show their `G` chord; the footer legend changes with focus; `?` opens the full sheet; pressing `G` shows a small "Go to…" hint.
+- **Actions sit beside pages:** copy email address, interactive résumé, GitHub, LinkedIn, RSS.
+- **Mobile is one column.** No preview, no legend, no keycaps, and a visible Close button.
+- **Motion:** a 140 ms open fade and the spotlight glide. Both are off under `prefers-reduced-motion`.
+
+**Keyboard map.**
+
+| Where | Keys | Does |
+|---|---|---|
+| Anywhere | ⌘K / Ctrl K | Open or close search |
+| Anywhere (not typing) | `/` | Open search |
+| Anywhere (not typing) | `?` | Open search on the shortcut sheet |
+| Anywhere (not typing) | `G` then `H` `A` `P` `B` `J` `C` `F` | Go to Home, About, Projects, Blog, Journal, Contact, Fun |
+| Search | ↑ ↓ | Move |
+| Search | Enter / ⌘ or Ctrl Enter | Open / open in a new tab (palette stays open) |
+| Search | → / ← | Into / out of the active result's sections; Enter jumps to the section |
+| Search | Tab / Shift Tab | Next / previous scope: All, Projects, Posts, Pages |
+| Search | Esc | Back out of sections, then clear the query, then close |
+
+**Trade-offs.**
+- **Tab inside the search box cycles scope instead of moving focus.** Esc always closes, and the scope chips are also buttons.
+- **The copy action falls back to the deprecated `document.execCommand("copy")`.** In-app browsers that deny clipboard-write (observed in the desktop app's browser pane) still allow it during a key press.
+- **Certifications has no `G` chord.** No letter was obvious.
+- **Cache headers.** `/search-index.json` and `/api/search` use `must-revalidate`. With `stale-while-revalidate` browsers served the previous build's index once after a rebuild; this was observed locally.

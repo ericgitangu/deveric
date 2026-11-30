@@ -13,8 +13,11 @@ export function GET() {
 	const payload: SearchIndexPayload = { version: 1, docs: buildSearchDocs() };
 	return NextResponse.json(payload, {
 		headers: {
-			// Content changes only on deploy; let the CDN and browser revalidate.
-			"Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+			// Browsers must revalidate every load: with stale-while-revalidate
+			// they served the previous build's index once after a deploy
+			// (observed locally: sections without anchors). The CDN may keep it
+			// an hour; each Vercel deployment starts with an empty CDN cache.
+			"Cache-Control": "public, max-age=0, s-maxage=3600, must-revalidate",
 			// Data for the search UI, not a page: keep it out of search results.
 			"X-Robots-Tag": "noindex",
 		},

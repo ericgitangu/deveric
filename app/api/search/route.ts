@@ -26,9 +26,9 @@ function reply(body: SemanticResponse, status = 200, cacheable = false) {
 	return NextResponse.json(body, {
 		status,
 		headers: {
-			"Cache-Control": cacheable
-				? "public, max-age=0, s-maxage=600, stale-while-revalidate=3600"
-				: "no-store",
+			// No stale-while-revalidate: browsers honour it too and would
+			// show the previous answer after a re-ingest.
+			"Cache-Control": cacheable ? "public, max-age=0, s-maxage=600, must-revalidate" : "no-store",
 			"X-Robots-Tag": "noindex",
 		},
 	});
