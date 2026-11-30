@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS search_chunks (
 	url        text NOT NULL,
 	heading    text,
 	body       text NOT NULL,
-	embedding  vector(512) NOT NULL,
+	embedding  vector(384) NOT NULL, -- bge-small-en-v1.5 (app/lib/search/embedder.mjs)
 	tsv        tsvector GENERATED ALWAYS AS (
 		setweight(to_tsvector('english', title), 'A') ||
 		setweight(to_tsvector('english', coalesce(heading, '')), 'B') ||
@@ -36,8 +36,11 @@ CREATE INDEX IF NOT EXISTS search_chunks_type_slug ON search_chunks (type, slug)
 
 -- The site's query path connects as a read-only role; the owner role used by
 -- scripts/search-ingest.mjs never goes into Vercel's runtime environment.
--- Create the role once (Neon console or `neonctl roles create --name search_reader`),
--- then grant it read access:
+-- Create the role once IN SQL, as the owner:
+--   CREATE ROLE search_reader WITH LOGIN PASSWORD '<random, 60+ bits>';
+--   GRANT CONNECT ON DATABASE neondb TO search_reader;
+-- Not with `neonctl roles create` or the Neon console: roles made there join
+-- neon_superuser, which is not read-only. Then (re-)run this file to grant:
 DO $$
 BEGIN
 	IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'search_reader') THEN

@@ -42,6 +42,15 @@ export type Engine = {
 	lexical: (query: string, scope: SearchScope, limit: number) => SearchHit[];
 };
 
+/** English function words; deliberately excludes tech words such as "go". */
+const STOP_WORDS = new Set(
+	(
+		"a an and are as at be been being but by can could did do does for from had has have how i if in " +
+		"into is it its me my no not of on or our so than that the their them then there these they this " +
+		"those to too was we were what when where which while who why will with would you your"
+	).split(" "),
+);
+
 let enginePromise: Promise<Engine> | null = null;
 
 /** Fetches the index once per page load; later calls share the same promise. */
@@ -68,9 +77,18 @@ function buildEngine(payload: SearchIndexPayload): Engine {
 		idField: "id",
 		fields: ["title", "description", "tags", "headings", "body"],
 		storeFields: ["type"],
+		// Same rule at index and query time: lowercase, and drop one-letter
+		// terms and English function words. Without this a question such as
+		// "how do you stop a payment…" prefix-matched every word starting
+		// with "a", "do" or "you" (observed in the palette).
+		processTerm: (term) => {
+			const t = term.toLowerCase();
+			return t.length < 2 || STOP_WORDS.has(t) ? null : t;
+		},
 		searchOptions: {
 			boost: { title: 4, tags: 3, description: 2, headings: 1.5, body: 1 },
-			prefix: true,
+			// Prefix only from 3 letters: "kaf" finds Kafka, "ai" stays exact.
+			prefix: (term) => term.length >= 3,
 			// Typo tolerance only for longer words: "kafak" finds Kafka, but
 			// "go" must not fuzz into "to".
 			fuzzy: (term) => (term.length > 4 ? 0.2 : false),
@@ -112,12 +130,13 @@ function snippetFor(
 	doc: SearchDoc,
 	terms: string[],
 ): { snippet: string; section: number } | null {
-	const inHeader = (s: string) => terms.some((t) => s.toLowerCase().includes(t));
+	// Whole words only, as in Highlight: a term inside a longer word is no match.
+	const wordRes = terms.map((t) => new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"));
+	const inHeader = (s: string) => wordRes.some((re) => re.test(s));
 	if (inHeader(doc.title) || inHeader(doc.description)) return null;
 	for (const [index, section] of doc.sections.entries()) {
-		const lower = section.text.toLowerCase();
-		const at = terms
-			.map((t) => lower.indexOf(t))
+		const at = wordRes
+			.map((re) => re.exec(section.text)?.index ?? -1)
 			.filter((i) => i >= 0)
 			.sort((a, b) => a - b)[0];
 		if (at === undefined) continue;

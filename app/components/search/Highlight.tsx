@@ -2,11 +2,15 @@ import React from "react";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Wraps the matched terms in <mark>. Terms come from the search engine, lowercased. */
+/**
+ * Wraps the matched terms in <mark>. Terms are whole document words from the
+ * search engine (lowercased), so only whole words are marked: "an" must not
+ * light up inside "Gitangu".
+ */
 export function Highlight({ text, terms }: { text: string; terms: string[] }) {
 	const usable = terms.filter((t) => t.length >= 2).sort((a, b) => b.length - a.length);
 	if (usable.length === 0) return <>{text}</>;
-	const pattern = new RegExp(`(${usable.map(escape).join("|")})`, "gi");
+	const pattern = new RegExp(`\\b(${usable.map(escape).join("|")})\\b`, "gi");
 	const parts = text.split(pattern);
 	return (
 		<>
