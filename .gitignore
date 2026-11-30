@@ -46,3 +46,6 @@ next-env.d.ts
 # site search embedding model, fetched and hash-checked at build
 # (scripts/fetch-search-model.mjs)
 .search-model/
+
+# local MCP helper for the stand-up task (not part of the site)
+/tools/
