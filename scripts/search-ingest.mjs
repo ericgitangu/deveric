@@ -41,10 +41,35 @@ function fail(message) {
 	process.exit(1);
 }
 
+// How to point the script at a build of this branch when the default source
+// does not serve the index yet (e.g. before the branch is deployed).
+const LOCAL_HINT =
+	"To ingest before deploying, build and start this branch locally:\n" +
+	"  pnpm build && pnpm start -p 3127\n" +
+	"then, in another terminal:\n" +
+	"  pnpm search:ingest -- --source http://localhost:3127/search-index.json";
+
 async function loadDocs() {
-	const res = await fetch(source);
-	if (!res.ok) fail(`GET ${source} answered ${res.status}`);
-	const payload = await res.json();
+	let res;
+	try {
+		res = await fetch(source);
+	} catch (err) {
+		const cause = err?.cause?.code ?? err?.cause?.message ?? err?.message ?? String(err);
+		fail(`could not reach ${source} (${cause}). Is the site running at that address?\n${LOCAL_HINT}`);
+	}
+	if (res.status === 404) {
+		fail(
+			`${source} answered 404: that site does not serve the search index yet. ` +
+				`Deploy this branch first (the index ships with it), or ingest from a local build.\n${LOCAL_HINT}`,
+		);
+	}
+	if (!res.ok) fail(`GET ${source} answered ${res.status} ${res.statusText}. Nothing was written.`);
+	let payload;
+	try {
+		payload = await res.json();
+	} catch {
+		fail(`${source} did not return JSON. Is --source the /search-index.json URL?`);
+	}
 	if (payload?.version !== 1 || !Array.isArray(payload.docs)) fail(`${source} is not a v1 search index`);
 	return payload.docs.filter((d) => d.type === "project" || d.type === "post");
 }
