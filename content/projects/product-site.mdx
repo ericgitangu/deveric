@@ -9,18 +9,18 @@ published: true
 
 # Context and problem
 
-The public website is the first point of orientation for a service delivered through several distinct applications. It needs to explain the product and help visitors reach the appropriate customer or partner workflow without adding another production server to maintain.
+The public website is where visitors first meet a service delivered through several applications. It has to explain the product and route visitors to the right customer or partner workflow without adding another production server.
 
 ## Engineering approach
 
-- **Independent marketing surface.** The landing application is one of several separately built front ends, with its own package manifest, configuration, tests, and CI.
-- **Static export.** A Next.js build produces static assets that can be served at the root path behind the existing web tier.
-- **Explicit deployment configuration.** Base-path and environment settings are handled at build time, keeping the generated site portable across deployment targets.
-- **Consistent operating model.** The app follows the same source-only, secret-safe repository conventions as the related front ends.
+- **Independent app.** The landing application is one of several separately built front ends, with its own package manifest, configuration, tests, and CI.
+- **Static export.** A Next.js build produces static assets served at the root path behind the existing web tier.
+- **Build-time configuration.** Base-path and environment settings are applied at build time, so the generated site is portable across deployment targets.
+- **Repository conventions.** It follows the same source-only, secret-safe conventions as the related front ends.
 
-## Outcomes and trade-offs
+## Trade-offs
 
-The site provides a lightweight public entry point while allowing the product applications to retain independent release cycles. Static output simplifies hosting and reduces runtime coupling, at the cost of making build-time configuration and cross-app navigation part of the deployment contract.
+The product applications keep independent release cycles, and static output simplifies hosting. The cost is that build-time configuration and cross-app navigation become part of the deployment contract.
 
 ## Stack
 

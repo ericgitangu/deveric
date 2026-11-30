@@ -8,7 +8,7 @@ tags: ["Eric Gitangu", "system design", "maker-checker", "fintech architecture",
 
 I'm Eric Gitangu. I work on payments infrastructure. This post is about one design question: how do you let an admin console move money without letting any one admin do it alone?
 
-The textbook answer is maker-checker, also called dual control or four-eyes: one person proposes, a different person approves. Auditors ask for it under SOC 2 and PCI DSS as separation of duties. Most implementations stop at "add an approvals table". The interesting decisions are everywhere else.
+The textbook answer is maker-checker, also called dual control or four-eyes: one person proposes, a different person approves. Auditors ask for it under SOC 2 and PCI DSS as separation of duties. Most implementations stop at "add an approvals table".
 
 ## The question that shapes everything
 
@@ -60,23 +60,23 @@ def decide(policy, store, actor, route, body, now):
     return Proceed(audit=("money_approval", approval_id))
 ```
 
-Three properties fall out of that shape:
+That shape gives three properties:
 
 - **What you approved is what runs.** Change one field and the hash no longer matches.
 - **Single use.** The approval moves from `approved` to `consumed` with a compare-and-set, so two racing requests can't both spend it.
-- **Approvals age out.** A stale approval is a liability, not a convenience.
+- **Expiry.** An approval has a lifetime. A stale one is refused.
 
-Look at the `approval_invalid` line too. Unknown id, someone else's approval, a changed request and an expired one all get the same answer. A caller probing ids learns nothing about which ones exist.
+The `approval_invalid` answer is the same for an unknown id, someone else's approval, a changed request and an expired one. A caller probing ids learns nothing about which ones exist.
 
 ## Four decisions I'd defend in a design review
 
-**1. A decision core with injected I/O, a thin runtime shell.** The decision function has no framework, no database driver and no clock. The store, the policy, the actor and the time are passed in, and every state change goes through the store as a compare-and-set. The result says whether to proceed, what to answer, and which audit and alert events the caller must emit. The shell does the I/O. The money rules get tested exhaustively against an in-memory store, and the runtime has nothing interesting left to get wrong. If the shell can't reach a decision at all, the request is refused, never allowed.
+**1. A decision core with injected I/O, a thin runtime shell.** The decision function has no framework, no database driver and no clock. The store, the policy, the actor and the time are passed in, and every state change goes through the store as a compare-and-set. The result says whether to proceed, what to answer, and which audit and alert events the caller must emit. The shell does the I/O. The money rules get tested exhaustively against an in-memory store. If the shell can't reach a decision at all, the request is refused, never allowed.
 
 **2. Fail closed on configuration.** A currency with no limit configured is not "no limit". It's a refused request and a config error someone has to fix. A kill switch, if you keep one, should be explicit and loud: off only when someone deliberately says so, and visible every time it matters.
 
-**3. Count the window, not just the request.** A per-request limit invites splitting: ten small credits instead of one big one. The rule looks at the request plus what has already moved on the same target in a rolling window, and at the maker's own total across targets. Nobody has to be malicious for this to matter. Splitting is also what a hurried, well-meaning person does to get unblocked.
+**3. Count the window, not just the request.** A per-request limit invites splitting: ten small credits instead of one big one. The rule looks at the request plus what has already moved on the same target in a rolling window, and at the maker's own total across targets. Splitting is also what a hurried, well-meaning person does to get unblocked.
 
-**4. Independence is proven, not assumed.** The checker must be a different person from the maker, and the system has to be able to show that, not just believe it. When it can't establish independence, it refuses. The most privileged role is still bound by the rule. Separation of duties that the top role can skip is only a suggestion.
+**4. Independence is proven, not assumed.** The checker must be a different person from the maker, and the system has to be able to show that, not just believe it. When it can't establish independence, it refuses. The most privileged role is still bound by the rule.
 
 ## Money moves only with its paper trail
 
@@ -93,9 +93,9 @@ Each approval also gets its own audit row, and the people involved are notified 
 ## Rejected alternatives
 
 - **Role-only gating.** "Only finance admins can credit wallets" limits who can act. It does nothing about one finance admin acting alone. Roles answer "may this person do this?", and dual control answers "has a second person agreed to this exact thing?". You need both.
-- **A signed approval token instead of a row.** It's stateless and elegant. But it can't be single-use without server state, and it can't be revoked before it expires. Once you add a "used tokens" table you've rebuilt the row, with less visibility.
+- **A signed approval token instead of a row.** It's stateless, but it can't be single-use without server state, and it can't be revoked before it expires. Once you add a "used tokens" table you've rebuilt the row, with less visibility.
 - **Approving an intent instead of a hash.** It's friendlier for edits, but it lets the executed request drift from the approved one. A changed request should be a new approval.
-- **`202 Accepted` with a job id.** It's tempting, but nothing has been accepted. The request conflicts with a policy, and the client has to come back with proof. That's a `409`.
+- **`202 Accepted` with a job id.** Nothing has been accepted. The request conflicts with a policy, and the client has to come back with proof. That's a `409`.
 
 ## The UX cost
 
@@ -105,22 +105,10 @@ Responses never include the limit or any number from the policy. An answer like 
 
 ## Trade-offs I accepted
 
-- **Two people for one action.** Larger moves get slower. That's the point, and the window rule keeps the friction on the cases that matter.
+- **Two people for one action.** Larger moves get slower. The window rule keeps the friction on the cases that matter.
 - **Async where admins expect sync.** The cost is paid in the UI, with a clear state and a queue, not by weakening the rule.
 - **Approvals expire.** Sometimes a legitimate approval lapses and has to be requested again. That's cheaper than a pile of live approvals nobody remembers granting.
-- **More rows per money move.** Intent, audit, approval and notification. Storage is cheap. Reconstructing who did what after the fact is not.
-
-## Takeaways
-
-- Approve the exact mutation, not an intent. Hash it, and recompute the hash at execution.
-- Make approvals single-use with compare-and-set, and let them expire.
-- Give every invalid approval the same answer.
-- Keep the decision free of framework and clock; inject the store and time.
-- Unknown config means refuse. Any kill switch must be explicit and loud.
-- Count windows, not just requests.
-- Prove independence. No bypass for the top role.
-
-Four eyes are cheaper than one incident. Make the second pair of eyes approve what actually runs.
+- **More rows per money move.** Intent, audit, approval and notification. I accept the storage cost to be able to reconstruct who did what.
 
 ---
 

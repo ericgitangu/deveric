@@ -10,7 +10,7 @@ I'm Eric Gitangu. I work on the backend of a mobility/fintech platform. This is 
 
 ## The problem
 
-Every deploy script we had installed something: application code, edge config, scheduled jobs. The server also held files that no script installed. Monitoring config and alert rules. A few scheduled jobs. Service units. Login hardening. Privilege rules. Each one was put there by hand, for a good reason, by someone who then went to lunch.
+Every deploy script we had installed something: application code, edge config, scheduled jobs. The server also held files that no script installed. Monitoring config and alert rules. A few scheduled jobs. Service units. Login hardening. Privilege rules. Each one was put there by hand, for a good reason.
 
 Those files were a large part of the hardening, and they lived in exactly one place.
 
@@ -44,7 +44,7 @@ The hash is always the hash of the **live** file. The status says how the repo c
 - **redacted**: the file holds a secret, so the repo copy carries a placeholder. Here the repo copy must **not** hash like the live file. If it matches, someone committed the secret. Same check, opposite sign.
 - **repo-ahead**: the repo carries a change that isn't installed yet. The row still pins what is live today, so any further edit on the server still shows as drift. Install it, flip the row to verbatim.
 
-That third status matters more than it looks. Without it, the first file that is legitimately mid-change forces you to either lie in the manifest or switch the check off.
+Without the third status, the first file that is legitimately mid-change forces you to either lie in the manifest or switch the check off.
 
 ## One check, two modes
 
@@ -78,34 +78,24 @@ The first run on the production server passed. A release later, a few of those f
 
 ## Making it bite
 
-A check nobody runs is a README. So it went into the path that already has everyone's attention.
+So the check went into the path that already has everyone's attention.
 
 **The deploy refuses to start while the server differs from git.** Every other pre-deploy gate reasons from the repo. If the server isn't what the repo says, those gates are describing a different machine.
 
-**There is an override, because 3am exists.** It needs a written reason. It is logged and it raises an alert. And if the record can't be written, the override is refused. No unrecorded bypass.
+**There is an override.** It needs a written reason. It is logged and it raises an alert. And if the record can't be written, the override is refused. No unrecorded bypass.
 
 **Detection between deploys.** Kernel audit rules watch writes by human sessions to the application and config directories. The deploy tooling records its own windows, so its writes are subtracted. What's left is exported as metrics with alerts on top, and a full check runs nightly.
 
 ## Two fixes the same night
 
-The audit scan was rewritten to filter in a single pass, so a long release build can't make it outlast its own timeout. A drift detector that times out during deploys is a detector with a blind spot exactly where the writes are.
+The audit scan was rewritten to filter in a single pass, so a long release build can't make it outlast its own timeout.
 
-And the gate originally said "drift" without saying which. Now it names what it is refusing on. A gate that says no without saying why gets overridden; that's not a people problem, it's an error-message problem.
+And the gate originally said "drift" without saying which. Now it names what it is refusing on.
 
 ## What is live, and what isn't
 
 - The mirror, manifest and check are in the repo. The server-side check ran read-only on production and passed.
 - The deploy gate and the detection code are in the release that is now live in production.
-- A prevention layer that tightens who can change the server, and how, is built, tested and rehearsed in dry-run. It gets applied only with a person present, so I'm not claiming it here. Locking yourself out of production is also a kind of drift.
-
-## Takeaways
-
-- If no script installs a file, that file is a rumour. Write it down with a hash.
-- Record first, enforce second. Git has to be right before it gets to be the boss.
-- Give "mid-change" a legal state, or people will switch the check off.
-- For redacted files, a matching hash is the failure.
-- An override should cost one sentence of explanation and always leave a trace.
-
-Drift isn't a bug you fix once. It's entropy with sudo. The best you can do is make it loud.
+- A prevention layer that tightens who can change the server, and how, is built, tested and rehearsed in dry-run. It gets applied only with a person present, so I'm not counting it as live.
 
 *Also on [dev.to](https://dev.to/ericgitangu/the-server-had-files-git-never-met-fixing-config-drift-with-a-pinned-manifest-io9), where the comments are open.*

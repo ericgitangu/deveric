@@ -9,18 +9,18 @@ published: true
 
 # Context and problem
 
-External partners need to manage their relationship with a service platform without being granted access to internal operations tools. Their workflows span account details, program participation, referrals, compliance, and financial follow-through.
+External partners need to manage their relationship with a service platform without access to internal operations tools. Their workflows cover account details, program participation, referrals, compliance, and settlement.
 
 ## Engineering approach
 
-- **A focused partner surface.** The portal brings partner profiles, program status, referral activity, reputation indicators, and settlement information into a dedicated application.
-- **Moderated state transitions.** Program guidance is submitted by a partner but moves through an administrative approval state before it becomes authoritative.
-- **Shared identity and API contract.** The client uses the platform's existing authenticated backend-for-frontend while keeping partner permissions distinct from staff permissions.
-- **Deployable as a static SPA.** A configurable base path, generated static assets, and project-level tests support independent releases alongside the other application surfaces.
+- **Partner surface.** Partner profiles, program status, referral activity, reputation indicators, and settlement information live in one application.
+- **Moderated state transitions.** A partner submits program guidance, and it becomes authoritative only after an administrative approval step.
+- **Shared identity and API.** The client uses the platform's authenticated backend-for-frontend. Partner permissions stay separate from staff permissions.
+- **Static SPA.** A configurable base path and generated static assets let it release independently of the other applications.
 
-## Outcomes and trade-offs
+## Trade-offs
 
-The portal gives partners a clear self-service view while retaining administrative control over sensitive program changes. The main implementation constraint is coordinating shared data and identity across independently deployed apps; explicit routes and role-aware API access keep those boundaries visible.
+The main constraint is sharing data and identity across independently deployed apps. Explicit routes and role-aware API access keep those boundaries visible.
 
 ## Stack
 

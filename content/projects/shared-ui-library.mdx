@@ -9,18 +9,18 @@ published: true
 
 # Context and problem
 
-Several front ends need to present the same trust and reputation states consistently. Because they are separate repositories with independent build and deployment environments, a local sibling-package dependency is not available in production.
+Several front ends need to show the same trust and reputation states consistently. They live in separate repositories with independent build and deployment environments, so a local sibling-package dependency is not available in production.
 
 ## Engineering approach
 
-- **One authoritative token definition.** A small TypeScript package owns the canonical tier palette and the mapping between internal values and display labels.
-- **Explicit synchronization contract.** Each application mirrors only the shared data it needs, while keeping presentation helpers local to its own styling system.
-- **Safe evolution.** Palette or mapping changes are made at the source and propagated deliberately, avoiding silent drift between independently built clients.
-- **A path to consolidation.** The convention can collapse into normal package imports if the applications later move into a shared workspace.
+- **One token definition.** A small TypeScript package owns the tier palette and the mapping between internal values and display labels.
+- **Explicit synchronization.** Each application mirrors only the shared data it needs and keeps presentation helpers local to its own styling system.
+- **Deliberate propagation.** Palette or mapping changes are made at the source and rolled out on purpose, so independently built clients do not drift silently.
+- **Consolidation path.** The convention can become normal package imports if the applications move into a shared workspace.
 
-## Outcomes and trade-offs
+## Trade-offs
 
-The library provides a reliable source of truth without forcing a premature monorepo migration. Committed mirrors introduce a synchronization step, but that cost is explicit and compatible with the current independent deployment model.
+This avoids a premature monorepo migration. The committed mirrors add a synchronization step, which fits the current independent deployments.
 
 ## Stack
 

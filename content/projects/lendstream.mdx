@@ -1,6 +1,6 @@
 ---
-title: "LendStream — Polyglot Micro-Lending Platform"
-description: "Event-driven micro-lending platform built with Java 21, Clojure, React/TypeScript, Kafka, and CQRS. Runs on Docker Compose locally (15 containers with full observability) or GCP Cloud Run at $0-3/month."
+title: "LendStream: Polyglot Micro-Lending Platform"
+description: "Event-driven micro-lending platform built with Java 21, Clojure, React/TypeScript, Kafka and CQRS. Runs on Docker Compose locally (15 containers with full observability) or on GCP Cloud Run at $0-3/month."
 date: "2026-04-12"
 url: "https://nanolend-app.vercel.app"
 repository: "ericgitangu/lendstream"
@@ -9,23 +9,23 @@ published: true
 
 # Architecture
 
-Polyglot microservices with CQRS and event-driven architecture. Java 21 + Spring Boot handles loan lifecycle, Clojure handles credit scoring through pure functional pipelines, React/TypeScript provides analytics dashboards.
+Polyglot microservices with CQRS and events. Java 21 and Spring Boot handle the loan lifecycle, Clojure does credit scoring as a pure functional pipeline, and React/TypeScript provides the analytics dashboards.
 
 | Service | Stack | Purpose |
 |---------|-------|---------|
 | loan-service | Java 21, Spring Boot, JPA | Loan lifecycle, SOAP/CBS integration, transactional outbox |
-| scoring-engine | Clojure, Ring, Reitit | Behavioral credit scoring — pure functional pipeline |
+| scoring-engine | Clojure, Ring, Reitit | Behavioral credit scoring |
 | event-processor | Java, Spring Kafka | Kafka/QStash consumer, audit trail, DLQ |
-| read-model-builder | Java, Spring Kafka | CQRS projections — denormalized views |
+| read-model-builder | Java, Spring Kafka | CQRS projections (denormalized views) |
 | api-gateway | Spring Cloud Gateway | Routing, Redis rate limiting, correlation IDs |
 | dashboard | React 18, TypeScript, Vite | Portfolio analytics and customer 360 views |
 
 # Key Decisions
 
-- **Kafka ↔ QStash switching** — same handler logic, different transport. Kafka polls locally, QStash pushes in cloud. `@ConditionalOnProperty` controls which beans activate.
-- **CQRS** — write path optimizes for consistency (loan_db), read path optimizes for query speed (analytics_db with materialized views).
-- **Transactional outbox** — loan state + events in a single ACID transaction. No dual-write problem.
-- **Cloud cost optimization** — Neon over Cloud SQL, QStash over managed Kafka, scale-to-zero everything. $64/mo → $0-3/mo.
+- **Kafka or QStash.** Same handler logic, different transport. Kafka polls locally and QStash pushes in the cloud. `@ConditionalOnProperty` selects which beans activate.
+- **CQRS.** The write path favors consistency (`loan_db`). The read path favors query speed (`analytics_db` with materialized views).
+- **Transactional outbox.** Loan state and events commit in one ACID transaction, which avoids the dual-write problem.
+- **Cost.** Neon instead of Cloud SQL, QStash instead of managed Kafka, scale-to-zero everywhere. $64/mo down to $0-3/mo.
 
 # Technology
 

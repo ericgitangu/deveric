@@ -1,6 +1,6 @@
 ---
-title: Park & Pick — Food Storefront on Next.js Commerce
-description: Park & Pick, a branded storefront under the tagline "Derisking food chains through technology" — built on Next.js Commerce with a Swell backend, with product search, wishlists, cart and hosted checkout.
+title: "Park & Pick: Food Storefront on Next.js Commerce"
+description: "Park & Pick: a branded food storefront (tagline \"Derisking food chains through technology\") built on Next.js Commerce with a Swell backend. It has search, wishlist, cart and hosted checkout."
 date: "2022-11-16"
 url: https://packandpick.vercel.app
 repository: ericgitangu/nextjs-commerce
@@ -9,31 +9,30 @@ published: true
 
 # Overview
 
-Park & Pick is a storefront concept under the tagline **"Derisking food chains through technology."** It's a fully branded online store, built in about three weeks in late 2022, with a live catalogue, search, wishlists and checkout backed by a headless commerce platform.
+Park & Pick is a storefront concept under the tagline **"Derisking food chains through technology."** It is a branded online store, built in about three weeks in late 2022, with a live catalogue, search, wishlists and checkout on a headless commerce platform.
 
-Live at [packandpick.vercel.app](https://packandpick.vercel.app). The engineering behind it — Next.js Commerce's provider abstraction and the Swell backend — is written up separately in [Headless Commerce on Next.js Commerce and Swell](/projects/ecommerce).
+Live at [packandpick.vercel.app](https://packandpick.vercel.app). The engineering behind it (Next.js Commerce's provider abstraction and the Swell backend) is written up in [Headless Commerce on Next.js Commerce and Swell](/projects/ecommerce).
 
-# What shoppers get
+# Features
 
-- **Browse and search.** A home page leading with the full product grid, plus search pages that filter by category and brand.
-- **Product pages** for each item in the catalogue.
-- **Wishlist**, enabled for this store, to save items for later.
-- **Cart** with live quantity updates, and **checkout** handed off to the commerce platform's hosted flow.
-- **Light and dark themes**, and localised routing in English (US) and Spanish.
+- Home page with the full product grid, and search pages that filter by category and brand.
+- Product pages for each catalogue item.
+- Wishlist.
+- Cart with live quantity updates. Checkout is handed off to the commerce platform's hosted flow.
+- Light and dark themes, and localised routing in English (US) and Spanish.
 
 # Building the brand
 
-I built Park & Pick on an open-source commerce foundation so the effort could go into the product rather than plumbing. The work, tracked in the repo as a series of rebranding changes, included:
+Park & Pick sits on an open-source commerce foundation so the effort could go into the product rather than plumbing. The work was a series of rebranding changes:
 
 - a new identity: logo, favicon and app icons, hero copy and footer;
 - SEO metadata for the store: title, description, site name and social handles;
-- a simpler home page that leads with the full product grid;
-- trimmed sorting options and home-page sections;
+- a simpler home page that leads with the product grid, and trimmed sorting options and sections;
 - turning on the wishlist and switching the store from mock data to a live Swell backend.
 
 # Lessons
 
-Starting from a mature open-source storefront was the right trade for a concept store: within weeks it had search, cart, wishlist and checkout that would have taken months to build well. The cost is that you inherit someone else's architecture and upgrade cadence. That's acceptable when the commerce backend is swappable behind a provider interface, as it is here.
+Starting from an open-source storefront gave a concept store search, cart, wishlist and checkout in weeks instead of months. The cost is inheriting someone else's architecture and upgrade cadence. That is acceptable here because the commerce backend is swappable behind a provider interface.
 
 # Built with
 

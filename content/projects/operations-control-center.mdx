@@ -9,18 +9,18 @@ published: true
 
 # Context and problem
 
-An operations team needs a reliable way to manage users, review service activity, handle exceptions, and monitor platform behavior without relying on a collection of unrelated legacy screens. This project delivers that staff-facing surface as a separate application over an existing service API.
+An operations team needs to manage users, review service activity, handle exceptions, and monitor the platform without a collection of unrelated legacy screens. This project is that staff-facing surface, built as a separate application over an existing service API.
 
 ## Engineering approach
 
-- **Operational workflows in one console.** The application brings account onboarding, document review, payment operations, partner administration, content management, and observability into one interface.
-- **Static deployment, API-backed data.** Next.js is exported as static assets and served by Nginx; client-side data access uses a shared backend-for-frontend instead of requiring a Node runtime in production.
-- **Explicit routing and identity boundaries.** A configurable base path, role bootstrap, and cookie-backed session flow keep the console compatible with the existing hosting and authentication model.
-- **Maintainable UI surface.** Typed request validation, reusable components, and a comprehensive Vitest/React Testing Library suite support safe changes across many operational screens.
+- **One console.** Account onboarding, document review, payment operations, partner administration, content management, and observability share one interface.
+- **Static deployment, API-backed data.** Next.js is exported as static assets and served by Nginx. Client-side data access goes through a shared backend-for-frontend, so production needs no Node runtime.
+- **Routing and identity.** A configurable base path, role bootstrap, and cookie-backed sessions fit the existing hosting and authentication model.
+- **Tests.** Typed request validation and a Vitest/React Testing Library suite of more than 800 tests cover changes across many operational screens.
 
-## Outcomes and trade-offs
+## Trade-offs
 
-A single operator application replaces multiple disconnected admin flows while remaining deployable independently of the backend. The static-export constraint reduces runtime requirements but makes base-path handling, client-side API contracts, and production build configuration important design concerns. The documented suite contains more than 800 tests.
+A single operator application replaces several disconnected admin flows and deploys independently of the backend. Static export lowers runtime requirements, but base-path handling, client-side API contracts, and production build configuration become design concerns.
 
 ## Stack
 

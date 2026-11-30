@@ -12,7 +12,7 @@ I'm Eric Gitangu. I work on backend systems for a mobility/fintech platform. Thi
 
 A cron worker sends queued notifications. One day the SMS provider started rejecting our account as inactive. Annoying, but a provider outage is supposed to be a boring day: messages fail, someone gets alerted, we move on.
 
-Instead, one queued message kept coming back. Same row, same recipient, every few minutes, across a couple of days. Hundreds of attempts, each one answered with the same refusal. Hello? Hello? Hello?
+Instead, one queued message kept coming back. Same row, same recipient, every few minutes, across a couple of days. Hundreds of attempts, each one answered with the same refusal.
 
 ## Why it looped
 
@@ -61,11 +61,9 @@ export async function dispatchOne(
 }
 ```
 
-A few choices in there are deliberate.
-
 **"The provider said no" and "the provider threw" are different.** A falsy answer is a final answer and stays a terminal failure, exactly as before. Only an exception, or a known outage, counts as retryable.
 
-**Storage errors are not swallowed.** The new catch is for the provider. If our own datastore throws, the outer handler still owns it. A broad catch that hides your own failures is how you end up with the next incident.
+**Storage errors are not swallowed.** The new catch is for the provider. If our own datastore throws, the outer handler still owns it.
 
 **The reason code carries no message.** Provider error text can echo phone numbers or account identifiers. The code reads only the HTTP status and the provider's numeric error code out of the message, and drops the rest. The row stores reasons shaped like `http_<status>_<code>`, safe to log and safe to show an admin.
 
@@ -82,7 +80,7 @@ export function settle(prev: number, retryCount: number, nowMs: number,
 }
 ```
 
-At the cap, the recipients are booked as failed with the reason and put back in the row's "already handled" list, so no later run can send to them again. Before the cap, a recipient that failed is taken *out* of that list in memory, so the next attempt actually retries them. Getting those two directions right was the fiddly part.
+At the cap, the recipients are booked as failed with the reason and put back in the row's "already handled" list, so no later run can send to them again. Before the cap, a recipient that failed is taken *out* of that list in memory, so the next attempt actually retries them.
 
 The reclaim query got the matching gate: a row is selectable only if it has no `retryAfter`, or the stamp is due. Backing-off and terminal rows are never re-picked.
 
@@ -92,25 +90,13 @@ Markets served by a different, local provider never go through that gate and beh
 
 **One alert per state change.** The worker is a short-lived cron process, so it can't remember the last state in memory. It keeps a tiny marker file, compares, and raises an admin alert only when the state flips: down, then recovered. Fifty rows in one tick produce one alert, not fifty.
 
-## One trade-off I'm not hiding
+## A trade-off
 
-While the provider is known down, skipped sends still count as attempts. With the default back-off, a long outage will walk a row to its cap and mark it failed with `provider_unavailable`. That is visible and honest, and an admin can re-send. The alternative, retrying indefinitely, is what we just removed. I chose a loud failure over a quiet loop.
+While the provider is known down, skipped sends still count as attempts. With the default back-off, a long outage will walk a row to its cap and mark it failed with `provider_unavailable`. The failure is visible and an admin can re-send. The alternative, retrying indefinitely, is what we just removed. I chose a loud failure over a quiet loop.
 
 ## Where it stands
 
 The fix is written, covered by unit tests, and merged into the next release candidate. The tests cover per-recipient isolation, the stable reason code, back-off growth and bounds, the cap, the reclaim gate, the health short-circuit, the one-alert-per-change rule, and a check that the cron controller actually routes sends through the policy. They run against the policy and stubbed senders, so they prove the logic, not a live provider outage.
-
-## Takeaways
-
-- A crash-recovery timer is a retry loop. Ask what happens when the thing it recovers fails every time.
-- Save progress before you can throw, or make "not saved" mean "failed on purpose".
-- Treat "the provider said no" and "the provider threw" as different outcomes.
-- Keep the catch narrow. Your own storage errors should still be loud.
-- Reason codes should never be built from provider message text.
-- Treat missing health data as unknown, not as down.
-- Alert on state changes, not on every tick.
-
-Retries are great, as long as they eventually give up and tell someone.
 
 A small generic version of the policy, with a self-test, is in [this gist](https://gist.github.com/ericgitangu/e2627f3fe13c827c3a163f761e40b5a7).
 
