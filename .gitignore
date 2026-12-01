@@ -49,3 +49,5 @@ next-env.d.ts
 
 # local MCP helper for the stand-up task (not part of the site)
 /tools/
+/content/.standup-drafts/
+/_to_delete/
