@@ -1,9 +1,10 @@
+import type { Metadata } from "next";
 import { Navigation } from "../components/nav";
 import { pageMetadata } from "../lib/seo";
 import { ContactChannels } from "./ContactChannels";
 import styles from "./contact.module.css";
 
-export const metadata = pageMetadata({
+export const metadata: Metadata = pageMetadata({
 	title: "Contact",
 	description:
 		"Reach Eric Gitangu (Deveric) across every channel — email, GitHub, LinkedIn, X, dev.to, Hashnode, Quora, Reddit and Discord.",
