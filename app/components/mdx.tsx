@@ -12,6 +12,62 @@ function clsx(...args: (string | undefined | false | null)[]): string {
 	return args.filter(Boolean).join(" ");
 }
 
+// Shared frame for markdown images and <Figure>.
+const mediaFrame = "rounded-md border border-zinc-200";
+
+type FigureProps = {
+	src: string;
+	alt: string;
+	width: number;
+	height: number;
+	caption?: string;
+	/** next/image `sizes`; the default matches a <FigureRow> column. */
+	sizes?: string;
+};
+
+// A captioned image. The intrinsic width/height let next/image reserve the
+// box before the file arrives (no layout shift). It links to the full-size
+// file because a screenshot in a half-width column is too small to read.
+function Figure({
+	src,
+	alt,
+	width,
+	height,
+	caption,
+	sizes = "(min-width: 1024px) 448px, (min-width: 640px) 320px, 100vw",
+}: FigureProps) {
+	return (
+		<figure className="m-0 min-w-0">
+			<a href={src} target="_blank" rel="noopener noreferrer" className="block">
+				<Image
+					src={src}
+					alt={alt}
+					width={width}
+					height={height}
+					sizes={sizes}
+					className={clsx("h-auto w-full", mediaFrame)}
+				/>
+			</a>
+			{caption ? (
+				<figcaption className="mt-2 text-center text-sm text-zinc-600">
+					{caption}
+				</figcaption>
+			) : null}
+		</figure>
+	);
+}
+
+// Figures side by side from `sm` up, stacked below it. From `lg` the row is
+// wider than the text column (negative margins, no transform) so the
+// screenshots stay legible; at 1024px there is still room on both sides.
+function FigureRow({ children }: { children: React.ReactNode }) {
+	return (
+		<div className="not-prose my-8 grid gap-4 sm:grid-cols-2 lg:-mx-32">
+			{children}
+		</div>
+	);
+}
+
 const components = {
 	// Markdown "#" renders as <h2> (h1 styling kept): the project Header already
 	// owns the page's single <h1>; several h1s dilute the title signal.
@@ -144,11 +200,7 @@ const components = {
 		...props
 	}: React.ImgHTMLAttributes<HTMLImageElement>) => (
 		// eslint-disable-next-line @next/next/no-img-element
-		<img
-			className={clsx("rounded-md border border-zinc-200", className)}
-			alt={alt}
-			{...props}
-		/>
+		<img className={clsx(mediaFrame, className)} alt={alt} {...props} />
 	)) as React.FC<React.ImgHTMLAttributes<HTMLImageElement>>,
 
 	hr: ((props: React.HTMLAttributes<HTMLHRElement>) => (
@@ -198,6 +250,8 @@ const components = {
 	)) as React.FC<React.TdHTMLAttributes<HTMLTableDataCellElement>>,
 
 	Image, // Mapping 'Image' from next/image if used in MDX
+	Figure,
+	FigureRow,
 };
 
 interface MdxProps {
