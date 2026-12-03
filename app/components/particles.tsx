@@ -52,12 +52,34 @@ export default function Particles({
 		if (canvasRef.current) {
 			context.current = canvasRef.current.getContext("2d");
 		}
+		const prefersReduced =
+			typeof window !== "undefined" &&
+			window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 		initCanvas();
+		// Reduced motion: paint one static starfield and never start the rAF
+		// loop. Decorative drift isn't worth the main-thread cost.
+		if (prefersReduced) {
+			window.addEventListener("resize", initCanvas);
+			return () => window.removeEventListener("resize", initCanvas);
+		}
 		animate();
 		window.addEventListener("resize", initCanvas);
+		// Don't animate a backgrounded tab — pause the loop while hidden and
+		// resume it on return. Saves CPU on every page that mounts particles.
+		const onVisibility = () => {
+			if (document.hidden) {
+				if (animationFrame.current) {
+					cancelAnimationFrame(animationFrame.current);
+				}
+			} else {
+				animate();
+			}
+		};
+		document.addEventListener("visibilitychange", onVisibility);
 
 		return () => {
 			window.removeEventListener("resize", initCanvas);
+			document.removeEventListener("visibilitychange", onVisibility);
 			if (animationFrame.current) {
 				cancelAnimationFrame(animationFrame.current);
 			}
@@ -325,7 +347,10 @@ export default function Particles({
 				);
 			}
 		});
-		animationFrame.current = window.requestAnimationFrame(animate);
+		// A stray resume frame could fire after the tab hid again; don't re-arm.
+		if (!document.hidden) {
+			animationFrame.current = window.requestAnimationFrame(animate);
+		}
 	};
 
 	return (
