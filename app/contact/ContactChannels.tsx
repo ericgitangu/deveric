@@ -77,6 +77,13 @@ const channels: Channel[] = [
 		href: "https://discord.com/users/637500198976880670",
 		brandColor: "#5865f2",
 	},
+	{
+		brand: "whatsapp",
+		name: "WhatsApp",
+		handle: "+1 978 710 9475",
+		href: "https://wa.me/19787109475",
+		brandColor: "#25d366",
+	},
 ];
 
 export function ContactChannels() {
