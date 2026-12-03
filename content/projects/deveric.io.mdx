@@ -42,8 +42,12 @@ What I deliberately left out:
 - **No `"use client"` on content pages.** Project and blog pages and their listings are Server Components. Contentlayer compiles the MDX at build time, so an article arrives as HTML and needs no JavaScript to draw.
 - **No data fetched in `useEffect`.** The view count is read on the server and rendered into the page. The client only sends the fire-and-forget increment, so no number pops in after hydration.
 - **No box without a size.** Images go through `next/image` with intrinsic dimensions (the two above included), the tip card has a fixed height and the business-card tab is `position: fixed`. Nothing that loads late pushes content down.
-- **No motion for people who turned it off.** The tips carousel and the search palette follow `prefers-reduced-motion`.
+- **No layout read per mousemove.** The card spotlight on the project and blog grids batches pointer moves into one `requestAnimationFrame`, so it reads layout once per frame however many events arrive. It runs only for a mouse (`(hover: hover) and (pointer: fine)`), never on touch.
+- **No animation nobody sees.** The particle background stops its loop while the tab is hidden (`visibilitychange`).
+- **No motion for people who turned it off.** The tips carousel, the search palette, the card spotlight and the particle background follow `prefers-reduced-motion`. The particles paint one static starfield instead.
 - **No search index on page load.** The keyword index downloads the first time someone opens or focuses search.
+
+The card and particle changes shipped on 4 December, after the window above, so the scores in the screenshots were earned without them.
 
 # Projects: Contentlayer + Redis view counting
 
