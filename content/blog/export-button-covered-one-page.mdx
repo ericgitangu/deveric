@@ -32,7 +32,7 @@ On the browser side, CSV is a plain file download. It can't go through the JSON 
 
 ## How I know it does what it's meant to
 
-On the branch, the client tests are written against the claim, not the code. One checks that Export CSV targets the server export with the same filters the list sends and never sends a page number. One checks that "all" and empty values are dropped exactly as the list drops them. One checks that the PDF and Print path says "All N matching" and, when the server trimmed the set, names the cap. On the backend, the tests pin the route, the permission, the audit record and the single shared parser. They are meant to go red if the export quietly goes back to the page.
+On the branch, the client tests are written against the claim, not the code. One checks that Export CSV targets the server export with the same filters the list sends and never sends a page number. One checks that "all" and empty values are dropped exactly as the list drops them. One checks that the PDF and Print path says "All N matching" and, when the server trimmed the set, names the cap. On the backend, the tests pin the route, the permission and the single shared parser. They are meant to go red if the export quietly goes back to the page.
 
 ## The part I'd do differently
 
