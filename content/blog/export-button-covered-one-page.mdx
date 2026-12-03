@@ -10,7 +10,7 @@ I'm Eric Gitangu. I work on backend and platform systems for a mobility/fintech 
 
 ## The symptom
 
-An internal admin web app has a transaction list. This is how it behaves today, and it stays that way until the next release ships: filters across the top, one page of rows underneath, and three ways to get the data out. CSV, Save as PDF, Print.
+An internal admin web app has a transaction list. This is how it behaves today: filters across the top, one page of rows underneath, and three ways to get the data out. CSV, Save as PDF, Print.
 
 All three worked from the rows the browser already held. That is one page. Filter down to more matches than fit on a page, hit Export, and you got the page you were looking at.
 
@@ -18,18 +18,17 @@ Nothing errored. The file was well-formed and the numbers were plausible for a p
 
 ## The decision
 
-The quick fix is a bigger page size. It moves the edge and puts the whole result set in browser memory. Looping the list call from the client has its own problem: the limit lives in the client, and the server never sees that someone pulled everything.
+The quick fix is a bigger page size. It moves the edge and puts the whole result set in browser memory. Looping the list call from the client has its own problem: the limit lives in the client, not the server.
 
 So the fix moves the export to the backend, and it takes the list's own filter. The rules I held to:
 
-- **One filter grammar.** The list handler and the export handler read the filter through the same parser. Unknown values drop to "no filter" and never reach the query as raw text. A test reads the source and fails if either handler parses a filter field on its own.
-- **The same permission.** Export sits behind exactly the right the list uses. A test asserts the two entries in the permission map are equal, so they can't drift apart.
+- **One filter grammar.** The list handler and the export handler read the filter through the same parser. Unknown values never reach the query as raw text. A test reads the source and fails if either handler parses a filter field on its own.
+- **The same permission.** Export is permission-gated, and a test keeps its entry in the permission map consistent with the list's, so they can't drift apart.
 - **A cap that says so.** Newest first, up to a hard row cap. The response carries two headers: the true number of matches, and a flag for "the file holds fewer". The screen then says "All N matching" or "Showing the newest X of N. Narrow the filters to include the rest." A cap you don't announce is just a quieter version of the original bug.
 - **Bounded memory.** Rows are collected per source and trimmed to the newest as they arrive. Reference-data lookups run in batches per chunk, not per row.
 - **Amounts as stored.** Exported as stored, not reformatted.
-- **An audit line, not an audit copy.** Each export records that it happened, how many rows, and whether it was capped. Not the rows.
 
-On the browser side, CSV is a plain file download. It can't go through the JSON envelope the rest of the app uses, so the browser navigates to the export with the user's existing session. The PDF and Print preview fetch the same export and read it back with a small RFC 4180 reader. One source of truth, so the PDF and the CSV start from the same data. The reader has tests for a byte-order mark, CRLF, quoted commas, doubled quotes and newlines inside a cell.
+On the browser side, CSV is a plain file download. It can't go through the JSON envelope the rest of the app uses, so the browser downloads it directly. The PDF and Print preview fetch the same export and read it back with a small RFC 4180 reader. One source of truth, so the PDF and the CSV start from the same data. The reader has tests for a byte-order mark, CRLF, quoted commas, doubled quotes and newlines inside a cell.
 
 ## How I know it does what it's meant to
 
@@ -37,9 +36,9 @@ On the branch, the client tests are written against the claim, not the code. One
 
 ## The part I'd do differently
 
-To share the filter, I split the list handler into three helpers: parse the filter, collect rows, enrich them. The whitelist helpers were imported in one place, inside the parser. Every other method used them on the assumption that the parser had already run.
+To share the filter, I split the list handler into three helpers: parse the filter, collect rows, enrich them. One of them quietly relied on another having run first.
 
-That works until somebody reorders the calls. It is a hidden ordering dependency, and our static checks want each method to import what it uses. The follow-up commit does that. When you extract a helper, take its imports with it.
+That works until somebody reorders the calls. It is a hidden ordering dependency. When you extract a helper, take its dependencies with it.
 
 ## The cost
 
