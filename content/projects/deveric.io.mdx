@@ -14,6 +14,37 @@ My portfolio, built on Next.js 15. Content is typed MDX, Redis backs the counter
 **Live:** [developer.ericgitangu.com](https://developer.ericgitangu.com)  
 **Source:** [github.com/ericgitangu/deveric](https://github.com/ericgitangu/deveric)
 
+# Real-world performance
+
+<FigureRow>
+  <Figure
+    src="/projects/speed-insights-desktop.webp"
+    alt="Vercel Speed Insights for this site on desktop: Real Experience Score 90, rated Great, with per-route scores for the seven days to 4 December 2026"
+    width={1406}
+    height={871}
+    caption="Desktop: RES 90"
+  />
+  <Figure
+    src="/projects/speed-insights-mobile.webp"
+    alt="Vercel Speed Insights for this site on mobile: Real Experience Score 98, rated Great, with every route in the Great band"
+    width={1694}
+    height={1049}
+    caption="Mobile: RES 98"
+  />
+</FigureRow>
+
+These scores come from real visits, not a lab run. Vercel Speed Insights collects the FCP, LCP, CLS and INP that visitors' browsers report and rolls them into a Real Experience Score (RES). Above 90 rates Great, which means more than 75% of visits had a great experience. For the seven days to 4 December 2026 (production, hard navigations), mobile scored 98 with every route rated Great, and desktop scored 90. Mobile is the stronger of the two.
+
+The weakest desktop route is this page type, `/projects/[slug]`, at 55 over 13 visits (90 on mobile). In this window its time went to server response, not the client: every request rendered in a function instead of coming from the edge cache.
+
+What I deliberately left out:
+
+- **No `"use client"` on content pages.** Project and blog pages and their listings are Server Components. Contentlayer compiles the MDX at build time, so an article arrives as HTML and needs no JavaScript to draw.
+- **No data fetched in `useEffect`.** The view count is read on the server and rendered into the page. The client only sends the fire-and-forget increment, so no number pops in after hydration.
+- **No box without a size.** Images go through `next/image` with intrinsic dimensions (the two above included), the tip card has a fixed height and the business-card tab is `position: fixed`. Nothing that loads late pushes content down.
+- **No motion for people who turned it off.** The tips carousel and the search palette follow `prefers-reduced-motion`.
+- **No search index on page load.** The keyword index downloads the first time someone opens or focuses search.
+
 # Projects: Contentlayer + Redis view counting
 
 Projects are MDX files that Contentlayer compiles at build time into typed `Project` objects. There is no CMS and no database read for content. Each project page calls `/api/incr` on load, which runs an atomic `INCR` in Upstash Redis, so counts are live without polling. The grid is statically generated; only the counter fetch is dynamic.
