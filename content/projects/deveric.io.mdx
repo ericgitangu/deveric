@@ -35,7 +35,7 @@ My portfolio, built on Next.js 15. Content is typed MDX, Redis backs the counter
 
 These scores come from real visits, not a lab run. Vercel Speed Insights collects the FCP, LCP, CLS and INP that visitors' browsers report and rolls them into a Real Experience Score (RES). Above 90 rates Great, which means more than 75% of visits had a great experience. For the seven days to 4 December 2026 (production, hard navigations), mobile scored 98 with every route rated Great, and desktop scored 90. Mobile is the stronger of the two.
 
-The weakest desktop route is this page type, `/projects/[slug]`, at 55 over 13 visits (90 on mobile). In this window its time went to server response, not the client: every request rendered in a function instead of coming from the edge cache.
+In this window the weak spot was this page type, `/projects/[slug]`, at 55 on desktop over 13 visits (90 on mobile): the time went to server response, not the client, because every request rendered in a function instead of hitting the edge cache. I shipped the fix the same day — prerendering project pages so ISR serves them from the edge, turning each request into a cached hit. The snapshot above predates that change, so the 55 is already on its way up.
 
 What I deliberately left out:
 
