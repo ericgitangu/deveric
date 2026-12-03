@@ -1,0 +1,235 @@
+/* Contact — a bespoke, theme-aware channel board.
+   Dark is the site default; light is a first-class variant via
+   prefers-color-scheme. Brand logos are self-hosted SVGs painted with
+   currentColor through a CSS mask, so they theme and adopt each brand's
+   color on hover. No runtime icon dependency. */
+
+.page {
+	--bg: #05070d;
+	--bg-2: #090d16;
+	--surface: rgba(255, 255, 255, 0.025);
+	--surface-hover: rgba(255, 255, 255, 0.05);
+	--line: rgba(255, 255, 255, 0.08);
+	--line-strong: rgba(255, 255, 255, 0.16);
+	--text: #e7eaf2;
+	--text-dim: #9aa3b7;
+	--text-faint: #6b7489;
+	--accent: #6b8cff;
+	--accent-2: #9a7bff;
+	--radius: 16px;
+
+	position: relative;
+	min-height: 100vh;
+	min-height: 100svh;
+	color: var(--text);
+	background:
+		radial-gradient(130% 70% at 50% -8%, rgba(107, 140, 255, 0.12), transparent 60%),
+		linear-gradient(180deg, var(--bg-2), var(--bg) 42%);
+	overflow: clip;
+}
+
+/* A quiet dark header band keeps the shared (dark) nav legible in both
+   themes and reads as a deliberate console header, not a patch. */
+.page::before {
+	content: "";
+	position: absolute;
+	inset: 0 0 auto 0;
+	height: 180px;
+	background: linear-gradient(180deg, rgba(3, 5, 10, 0.72), transparent);
+	pointer-events: none;
+	z-index: 1;
+}
+
+@media (prefers-color-scheme: light) {
+	.page {
+		--bg: #f4f6fb;
+		--bg-2: #eaeef7;
+		--surface: rgba(12, 18, 38, 0.022);
+		--surface-hover: rgba(12, 18, 38, 0.045);
+		--line: rgba(12, 18, 38, 0.1);
+		--line-strong: rgba(12, 18, 38, 0.18);
+		--text: #0f1420;
+		--text-dim: #4f596d;
+		--text-faint: #8a93a6;
+		--accent: #3b63ff;
+		--accent-2: #7b55ff;
+	}
+}
+
+.main {
+	position: relative;
+	z-index: 2;
+	max-width: 1040px;
+	margin: 0 auto;
+	padding: clamp(7rem, 12vw, 10rem) clamp(1rem, 5vw, 2.5rem) 5rem;
+}
+
+.hero {
+	max-width: 46ch;
+	margin-bottom: clamp(2.25rem, 5vw, 3.5rem);
+}
+
+.title {
+	margin: 0;
+	font-family: var(--font-calsans), system-ui, sans-serif;
+	font-size: clamp(2.6rem, 9vw, 5rem);
+	line-height: 0.98;
+	letter-spacing: -0.02em;
+	color: var(--text);
+}
+
+.lede {
+	margin: 1.1rem 0 0;
+	font-size: clamp(1rem, 2.4vw, 1.15rem);
+	line-height: 1.55;
+	color: var(--text-dim);
+}
+
+.grid {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 12px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+@media (min-width: 560px) {
+	.grid {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+
+@media (min-width: 920px) {
+	.grid {
+		grid-template-columns: 1fr 1fr 1fr;
+	}
+}
+
+.primary {
+	grid-column: 1 / -1;
+}
+
+.tile {
+	--brand: var(--accent);
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-height: 76px;
+	padding: 16px 18px 16px 22px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--surface);
+	color: inherit;
+	text-decoration: none;
+	overflow: hidden;
+	transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
+}
+
+/* Signal bar: dim by default, lights to the brand on hover/focus. */
+.tile::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 16px;
+	bottom: 16px;
+	width: 3px;
+	border-radius: 0 3px 3px 0;
+	background: var(--brand);
+	opacity: 0.4;
+	transition: opacity 0.25s ease, box-shadow 0.25s ease;
+}
+
+.tile:hover,
+.tile:focus-visible {
+	background: var(--surface-hover);
+	border-color: color-mix(in oklab, var(--brand) 42%, var(--line-strong));
+	transform: translateY(-2px);
+	outline: none;
+}
+
+.tile:focus-visible {
+	box-shadow: 0 0 0 2px color-mix(in oklab, var(--brand) 55%, transparent);
+}
+
+.tile:hover::before,
+.tile:focus-visible::before {
+	opacity: 1;
+	box-shadow: 0 0 20px -2px var(--brand);
+}
+
+.logo {
+	width: 26px;
+	height: 26px;
+	flex: none;
+	background: var(--text-dim);
+	-webkit-mask: var(--logo) center / contain no-repeat;
+	mask: var(--logo) center / contain no-repeat;
+	transition: background 0.25s ease;
+}
+
+.tile:hover .logo,
+.tile:focus-visible .logo {
+	background: var(--brand);
+}
+
+.meta {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+
+.name {
+	font-size: 0.95rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	color: var(--text);
+}
+
+/* The handle is a literal address — monospace is information, not decoration. */
+.handle {
+	font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+	font-size: 0.78rem;
+	color: var(--text-faint);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* Primary channel (email): full width, a touch more presence. */
+.primary .tile {
+	min-height: 92px;
+	padding: 20px 22px 20px 26px;
+	background: linear-gradient(
+		100deg,
+		color-mix(in oklab, var(--brand) 10%, var(--surface)),
+		var(--surface) 55%
+	);
+}
+
+.primary .logo {
+	width: 30px;
+	height: 30px;
+}
+
+.primary .name {
+	font-size: 1.05rem;
+}
+
+.primary .handle {
+	font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tile,
+	.logo,
+	.tile::before {
+		transition: none;
+	}
+	.tile:hover,
+	.tile:focus-visible {
+		transform: none;
+	}
+}
