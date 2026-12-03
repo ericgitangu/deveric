@@ -30,3 +30,18 @@
   [data-rehype-pretty-code-title] + pre {
     @apply mt-0;
   }
+
+
+  /* Narrow screens: long links, inline code and other unbreakable tokens wrap
+     inside the reading column instead of stretching the whole page sideways.
+     A bare gist URL in a sentence was pushing blog posts ~210px past a 375px
+     viewport (horizontal scroll). break-word is gentle on normal prose;
+     anywhere is reserved for links and inline code, which have no natural
+     break points. Code blocks already scroll inside their own <pre>. */
+  .mdx {
+    overflow-wrap: break-word;
+  }
+  .mdx a[href],
+  .mdx :not(pre) > code {
+    overflow-wrap: anywhere;
+  }
