@@ -16,13 +16,13 @@ Turning a high-level project epic into actionable work requires decomposition, e
 
 - **Typed proposals.** A decomposer, an estimator and an assignee recommender produce structured output rather than free-form text. Generated ownership is checked against the actual project roster.
 - **Progressive streaming.** Server-sent events report completed stages, so the board updates while the workflow runs.
-- **Recoverable execution.** Checkpoints allow resuming after worker failures. Persisted run records give an audit trail of prior proposals.
-- **Bounded external work.** Per-workspace rate limits cap model usage. If the optional Redis dependency is unavailable, the limiter fails open so orchestration continues, and the cost guard is weaker until Redis returns.
+- **Persisted run records.** Each run is recorded to the database, giving an audit trail of prior proposals.
+- **Bounded external work (in progress).** A per-workspace rate limit is implemented, but it fails open and its optional Redis backing is not yet wired, so it does not currently enforce a hard cap.
 - **Human decision at the boundary.** Proposed issues stay pending until a user accepts or rejects them. Accepted work keeps a reference to its originating run.
 
 ## Limits
 
-Authentication and multi-region database behavior are outside the prototype's scope.
+Authentication, run recovery and multi-region database behavior are outside the prototype's scope: run state is held in memory, so an interrupted run does not resume.
 
 ## Stack
 

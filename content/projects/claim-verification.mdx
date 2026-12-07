@@ -16,12 +16,12 @@ Fast-moving public claims can outpace manual review, and an unsupported binary v
 - **One lifecycle for every intake path.** Automated discovery and user submissions enter the same event-driven workflow: analysis, evidence retrieval, publication policy, then a terminal review state.
 - **Grounded verification.** Claim extraction is separate from corroboration. The pipeline checks that citations support the drafted assessment and leaves a claim awaiting sources when evidence is insufficient.
 - **Retry-safe processing.** Transactional event recording and idempotent queue handling let work be retried without duplicate assessments or lost state.
-- **Risk-aware publication.** Lower-confidence or higher-risk cases escalate to editorial review instead of publishing automatically.
+- **Risk-aware publication.** Claims below the confidence bar are not auto-published. A named-person review gate is built into the pipeline and is not yet connected to the public API.
 - **Progress signals.** Status changes stream to the web client so a long-running assessment stays observable.
 
 ## Trade-offs
 
-The main constraint was balancing automation against content integrity. A policy gate and a review path enforce that boundary in the system itself. Each published result carries its sources and confidence, and inconclusive claims stay inconclusive.
+The main constraint was balancing automation against content integrity. A publication policy gate enforces that boundary, and a terminal review state exists for cases that should not auto-publish. Each published result carries its sources and confidence, and inconclusive claims stay inconclusive.
 
 ## Stack
 
