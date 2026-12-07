@@ -1,0 +1,80 @@
+---
+published: true
+title: "Why did the receipt email show raw HTML? A page used as a message body, and one renderer for three senders | Eric Gitangu"
+description: "Eric Gitangu on a receipt email that arrived as raw HTML, why fetching your own web page as a message body is the bug, and moving three senders onto one renderer."
+date: "2026-12-07"
+tags: ["Eric Gitangu", "backend", "architecture", "testing", "email"]
+---
+
+I'm Eric Gitangu. I work on backend and platform systems for a mobility/fintech platform. This one is about an email that arrived as raw HTML, and why the same bug was hiding in a second sender. The fix is built and tested on a release-candidate branch. It is not live in production yet.
+
+## The symptom
+
+Riders get a receipt by email after a ride. In the inbox, the body of that email was markup: raw HTML, with an outdated logo on top of it.
+
+The mail went out and the PDF was attached. Nothing errored, so nothing alerted; the only signal was how the message looked in a mailbox.
+
+## What the code was doing
+
+The receipt sender didn't build the body. It asked the web server for it. It made an HTTP request for the same invoice page a person sees in the browser and used the response as the message body.
+
+That page is a complete standalone document: doctype, head, body, rendered through the page template. The mail sender then takes a body and echoes it into the shared email shell, which is itself an HTML document. So the receipt arrived as a document inside a document.
+
+Two things followed:
+
+- Recipients saw raw HTML in the inbox.
+- The page carried the template's own logo, an outdated one, instead of the logo the email code ships with.
+
+## The part that made it a design problem
+
+Other receipt paths didn't have this. The other receipt sender and the automatic receipt job both render through one shared generator that returns a fragment: markup with no document wrapper. They never fetched a page.
+
+So there were two ways to produce "a receipt", and one of them was producing a page and calling it a message. Cutting the wrapper out of the fetched HTML would have kept a network round trip to the web server, and a dependency on whatever the browser template looked like that day. Changing the web page itself was the other option. I did neither. The fix was to stop fetching, and let the page and the email each ask the generator for the shape they need.
+
+## The decision
+
+I gave the invoice view a fragment mode backed by the shared generator, and pointed the email sender at it.
+
+- The web page keeps its full-document render. Nothing changes for someone opening the invoice in a browser.
+- The email gets the fragment. No nested document, and the logo comes from the same constant the other email paths use.
+- The PDF attachment needs a self-contained document, so it wraps the fragment minimally (a doctype, a charset meta, a body) before it goes to the PDF renderer.
+
+One renderer, and each caller asks for the shape it needs. A generic version of the idea looks like this:
+
+```js
+// one renderer, two shapes
+renderReceipt(data)                     // full document, for the browser
+renderReceipt(data, { fragment: true }) // bare markup, for the mail shell
+
+// the PDF step wraps the fragment once
+wrapForPdf(renderReceipt(data, { fragment: true }))
+```
+
+The failing case is easy to show in a test: put the full page inside the mail shell and the result has two doctype declarations; put the fragment in, and it has one.
+
+## The sibling
+
+While I was in there I looked for who else fetched their own page. A second receipt function had the same pattern. Today's only caller uses it for the PDF, not the email, so the broken email body never shipped from there. But the PDF it did send carried the outdated logo.
+
+Same change, same shape. On the branch, all three receipt paths share the generator.
+
+## How I pinned it
+
+The test runner can't load the sender directly, so I couldn't just call it. The guard is two kinds of test:
+
+- Source-pinned: the email path must not fetch the invoice page over HTTP, and must ask for the fragment mode. The second sender is pinned to the same contract.
+- Behavioral: the generator's output must contain no doctype, no html tag and no head, and must carry the logo the email code ships with.
+
+The source-pinned half checks the shape of the code, and nothing here sends a mail and looks at an inbox. If someone rewrites the sender in a different shape, the guard needs a look. I'd take that over no guard.
+
+## What I took from it
+
+- If you need the same content in two places, render a fragment once and let each place wrap it.
+- A function that calls your own web server to get its content has a hidden dependency on how that page looks today.
+- A code path that no current caller exercises is still code you ship. The second sender's email body was wrong the whole time; it just had no one to break for yet.
+
+I put a small, generic version of the render-with-fragment-mode idea and its test in a gist: https://gist.github.com/ericgitangu/ebd364d722c88706996b0c5675cc0311
+
+*Status: built and tested on a release-candidate branch, not live in production at the time of writing.*
+
+— Eric Gitangu
