@@ -19,23 +19,23 @@ My portfolio, built on Next.js 15. Content is typed MDX, Redis backs the counter
 <FigureRow>
   <Figure
     src="/projects/speed-insights-desktop.webp"
-    alt="Vercel Speed Insights for this site on desktop: Real Experience Score 90, rated Great, with per-route scores for the seven days to 4 December 2026"
-    width={1406}
-    height={871}
-    caption="Desktop: RES 90"
+    alt="Vercel Speed Insights for this site on desktop: Real Experience Score 100, rated Great, with per-route scores for the seven days to 8 December 2026"
+    width={1034}
+    height={658}
+    caption="Desktop: RES 100"
   />
   <Figure
     src="/projects/speed-insights-mobile.webp"
-    alt="Vercel Speed Insights for this site on mobile: Real Experience Score 98, rated Great, with every route in the Great band"
-    width={1694}
-    height={1049}
-    caption="Mobile: RES 98"
+    alt="Vercel Speed Insights for this site on mobile: Real Experience Score 100, rated Great, with every route in the Great band"
+    width={1034}
+    height={658}
+    caption="Mobile: RES 100"
   />
 </FigureRow>
 
-These scores come from real visits, not a lab run. Vercel Speed Insights collects the FCP, LCP, CLS and INP that visitors' browsers report and rolls them into a Real Experience Score (RES). Above 90 rates Great, which means more than 75% of visits had a great experience. For the seven days to 4 December 2026 (production, hard navigations), mobile scored 98 with every route rated Great, and desktop scored 90. Mobile is the stronger of the two.
+These scores come from real visits, not a lab run. Vercel Speed Insights collects the FCP, LCP, CLS and INP that visitors' browsers report and rolls them into a Real Experience Score (RES). Above 90 rates Great, which means more than 75% of visits had a great experience. For the seven days to 8 December 2026 (production, all navigations), mobile and desktop both scored 100 overall, and every mobile route landed in the Great band.
 
-In this window the weak spot was this page type, `/projects/[slug]`, at 55 on desktop over 13 visits (90 on mobile): the time went to server response, not the client, because every request rendered in a function instead of hitting the edge cache. I shipped the fix the same day — prerendering project pages so ISR serves them from the edge, turning each request into a cached hit. The snapshot above predates that change, so the 55 is already on its way up.
+The weak spot used to be this page type, `/projects/[slug]`: back on 4 December it sat at 55 on desktop because every request rendered in a function instead of hitting the edge cache, so the time went to server response, not the client. I prerendered the project pages that day so ISR serves them from the edge, turning each request into a cached hit, and lazy-loaded the heavy parts of `/fun` — the Snake game and the tips — in the same pass. This window runs past both changes: `/projects/[slug]` now reads 100 on desktop and mobile, and `/fun` sits at 98 on desktop, 100 on mobile.
 
 What I deliberately left out:
 
@@ -47,7 +47,7 @@ What I deliberately left out:
 - **No motion for people who turned it off.** The tips carousel, the search palette, the card spotlight and the particle background follow `prefers-reduced-motion`. The particles paint one static starfield instead.
 - **No search index on page load.** The keyword index downloads the first time someone opens or focuses search.
 
-The card and particle changes shipped on 4 December, after the window above, so the scores in the screenshots were earned without them.
+The card and particle changes shipped on 4 December, inside this window, so these scores already reflect them.
 
 # Projects: Contentlayer + Redis view counting
 
