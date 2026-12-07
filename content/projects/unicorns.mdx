@@ -11,8 +11,6 @@ UniCorns is a multi-tenant SaaS app for African small and medium businesses: cli
 
 The backend is a set of Rust microservices on AWS Lambda. The web frontend is Next.js 16 on Vercel, and there is a native Android app in Jetpack Compose. Claude handles product identification from photos and patient summaries.
 
-**Live Demo:** [unicorns.ericgitangu.com](https://unicorns.ericgitangu.com)
-
 # Architecture
 
 Serverless microservices on AWS:
@@ -88,9 +86,8 @@ cd mobile
 firebase appdistribution:distribute app/build/outputs/apk/release/app-release.apk
 ```
 
-# Live Endpoints
+# Endpoints
 
-- **Frontend:** https://unicorns.ericgitangu.com
 - **API:** https://57yjh6yece.execute-api.us-east-1.amazonaws.com
 - **WebSocket:** wss://39s2sqlkx0.execute-api.us-east-1.amazonaws.com/prod
 
