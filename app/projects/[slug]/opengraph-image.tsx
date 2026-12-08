@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { allProjects } from "contentlayer/generated";
+import { ogText } from "@/lib/seo";
 
 // Per-project share card (WhatsApp/LinkedIn/X/Slack previews). Defining it in
 // this segment is also what attaches og:image to project pages — the root
@@ -18,8 +19,8 @@ export default async function ProjectOpengraphImage({
 }: { params: Promise<{ slug: string }> }) {
 	const { slug } = await params;
 	const project = allProjects.find((p) => p.slug === slug);
-	const title = project?.title ?? "Projects";
-	const description = project?.description ?? "";
+	const title = ogText(project?.title ?? "Projects");
+	const description = ogText(project?.description ?? "");
 
 	return new ImageResponse(
 		(
