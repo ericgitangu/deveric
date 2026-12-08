@@ -1,33 +1,36 @@
 ---
-title: AI-Assisted Project Planning Board
-description: A project-planning workflow that turns an epic into structured, estimated work items with streamed progress and human approval.
+title: AgentPlane — AI-Augmented Project Planning
+description: A LangGraph supervisor turns an epic into estimated, assigned sub-issues, with forced structured output, a roster-validated assignment guard, streamed progress, and an audit trail per run.
 date: "2026-05-11"
-url: "#"
-repository: ericgitangu
+url: "https://agent-plane.ericgitangu.com"
+repository: ericgitangu/agentplane
 featured: true
 published: true
 ---
 
 # Context and problem
 
-Turning a high-level project epic into actionable work requires decomposition, estimation, ownership and review. A single opaque model response is hard to trust or recover from when a generation is incomplete or proposes invalid work.
+Turning a high-level epic into actionable work means decomposition, estimation, ownership and review. Hand that to a single opaque model response and it is hard to trust or recover from: a half-finished generation, an invented owner, or a story-point value that does not exist in your scale lands straight in the tracker. AgentPlane treats model output as something to constrain and audit, not something to paste.
 
 ## Engineering approach
 
-- **Typed proposals.** A decomposer, an estimator and an assignee recommender produce structured output rather than free-form text. Generated ownership is checked against the actual project roster.
-- **Progressive streaming.** Server-sent events report completed stages, so the board updates while the workflow runs.
-- **Persisted run records.** Each run is recorded to the database, giving an audit trail of prior proposals.
-- **Bounded external work (in progress).** A per-workspace rate limit is implemented, but it fails open and its optional Redis backing is not yet wired, so it does not currently enforce a hard cap.
-- **Human decision at the boundary.** Proposed issues stay pending until a user accepts or rejects them. Accepted work keeps a reference to its originating run.
+- **Three workers, one supervisor, typed state.** A LangGraph `StateGraph` routes a decomposer, then an estimator, then an assigner. Each worker is a pure function from state to delta; the supervisor owns routing and the error path, so a worker can be swapped or tested in isolation without touching the graph.
+- **Forced structured output, no free-form parsing.** Every worker calls Anthropic with forced tool use (`with_structured_output` / `tool_choice`), and Pydantic validates the result. The model cannot answer in prose, so the output shape is an invariant the worker tests pin, not a hope.
+- **Guards where models drift.** Story points clamp to the nearest valid Fibonacci value (the model sometimes returns a 4). Recommended assignee IDs are checked against the real project roster; an ID that is not a member is dropped to unassigned with a logged warning, never written as a broken reference.
+- **Streamed progress.** `astream_events` emits per-worker results over SSE, so the board fills in as each stage completes instead of blocking on the whole run.
+- **An audit trail per run.** Each decomposition writes its input, proposals and duration to a run-history store, and agent-created issues carry an `agent_run_id` back to the run that produced them. The store degrades gracefully: if it is unreachable, history is unavailable and nothing else breaks.
+- **Human decision at the boundary.** Proposals enter as `proposed` and become real work only when a person accepts them. The model suggests; the person decides.
+- **Cost-aware by construction.** A per-workspace sliding-window rate limiter (atomic Lua, fail-open by design, because a cost guard should not take the service down) caps calls to the paid API, and the services deploy scale-to-zero, so there is no idle spend between runs.
 
-## Limits
+## Honest limits
 
-Authentication, run recovery and multi-region database behavior are outside the prototype's scope: run state is held in memory, so an interrupted run does not resume.
+Scope was deliberate, and the gaps are documented rather than hidden. Authentication is a demo stub and there is no RBAC. Checkpointing uses an in-process saver, so an interrupted run does not resume after a restart; a durable Postgres-backed saver was evaluated and dropped on a CockroachDB jsonb dialect mismatch. The rate limiter's Redis backing is optional and not wired in the current deployment, so it logs rather than enforcing a hard cap. These are design decisions with named trade-offs.
 
 ## Stack
 
-- Python, FastAPI, SQLAlchemy and Pydantic
-- LangGraph orchestration and asynchronous task processing
-- Next.js, TypeScript and TanStack Query
-- Distributed SQL, document storage, Redis and Docker Compose
-- Server-sent events, structured logging and OpenTelemetry
+- Python, FastAPI, SQLAlchemy 2.0 async and Pydantic
+- LangGraph supervisor and langchain-anthropic (forced tool use)
+- Next.js 14 App Router, TypeScript and TanStack Query
+- CockroachDB (Postgres-wire relational), MongoDB for run history, optional Redis
+- Server-sent events, structured JSON logging and OpenTelemetry
+- Docker Compose for local; Vercel and GCP Cloud Run (scale-to-zero) in deployment
