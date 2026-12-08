@@ -25,6 +25,27 @@ export function snippet(text: string, max = 158): string {
 	return `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[\s,;:—–-]+$/, "")}…`;
 }
 
+// next/og (Satori) renders OG cards with its bundled Latin font. A glyph that
+// font lacks — the Mac modifier-key symbols that appear in some descriptions,
+// e.g. the "⌘K" in the portfolio project — makes Satori fetch a dynamic font
+// for that glyph, which 400s at build ("Failed to load dynamic font for ⌘").
+// The card is a share preview, so map those symbols to words before rendering.
+// The real MDX text (page body, meta description) keeps the glyph untouched.
+const OG_GLYPH_WORDS: Record<string, string> = {
+	"⌘": "Cmd ",
+	"⌥": "Opt ",
+	"⌃": "Ctrl ",
+	"⇧": "Shift ",
+	"⏎": "Enter ",
+	"⌫": "Delete ",
+};
+export function ogText(text: string): string {
+	return text
+		.replace(/[⌘⌥⌃⇧⏎⌫]/g, (g) => OG_GLYPH_WORDS[g] ?? "")
+		.replace(/\s{2,}/g, " ")
+		.trim();
+}
+
 // Per-route metadata. Every route MUST set its own canonical — a canonical on
 // the root layout is inherited by all children and tells Google every page is
 // a duplicate of "/". Relative paths resolve against metadataBase.
