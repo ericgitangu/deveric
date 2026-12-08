@@ -1,0 +1,84 @@
+---
+published: true
+title: "Retiring an endpoint: answer 410 and keep it in the spec | Eric Gitangu"
+description: "Eric Gitangu on retiring API operations: a 410 with a stable code, no input read, the verb kept in the contract, and the spec generator that guessed GET."
+date: "2026-12-08"
+tags: ["Eric Gitangu", "api", "architecture", "openapi", "testing"]
+---
+
+I'm Eric Gitangu. I work on backend and platform systems for a mobility/fintech platform. This one is about retiring operations from an API. The change is built and tested. It is not live in production.
+
+## The question
+
+I wanted to retire some legacy operations. They were published in the API description, so the question wasn't only "how do I stop this code from running". It was also "what should someone who calls it, or reads the docs, see afterwards".
+
+Deleting the routes is the short answer. The code goes, the entry leaves the spec, the diff is mostly red lines. But then a caller gets a plain not-found, which is also what a typo in a path looks like, and what a bad deploy looks like. The API stops saying anything about a thing it used to promise.
+
+I kept the routes and made each one answer with a decision.
+
+## The shape
+
+Each retired operation now does exactly this:
+
+- responds with HTTP 410 Gone
+- carries a stable machine-readable code, something like `operation_retired`, inside the same response envelope the rest of the API uses
+- does it before any input is read
+- makes no outbound call and writes nothing
+
+```js
+export function retired(_req, _deps) {
+  return {
+    status: 410,
+    body: { status: 0, code: 'operation_retired', message: 'No longer available.' },
+  };
+}
+```
+
+The envelope matters. A client that only looks at the old success flag still sees a refusal. A client that looks at the status line sees 410. A client that switches on a code gets one that means exactly one thing.
+
+"Before any input is read" is the part I care about most. A retired handler that still parses the request, validates fields and then refuses has kept every dependency it had. It can still fail in the validation step and answer with something other than "retired". With no input, there is one path through the function, and the helpers that only served the old flow can be deleted with it.
+
+## The surprise: the docs wanted to call it a GET
+
+The API description is generated, with hand-written overrides for the operations that need them. The generator infers the HTTP verb by looking at the handler: one that reads a request body is a POST, and one that reads nothing falls back to GET.
+
+A retired handler reads no body. So the same change that made the handler safe and simple would have made the generator describe these POST operations as GETs. The published contract would have changed verb as a side effect of retiring the operation.
+
+The fix was a small curated override per path:
+
+- omit the guessed GET stub
+- keep the POST operation, with the same operation id
+- document one response, the 410, and say what it means
+
+The other option is teaching the generator to special-case retirement. An override is a few lines a reviewer can read, and it sits next to the other places where a human knows more than a scanner does.
+
+The general point holds for any generator that reads code to describe behaviour: when you remove behaviour, you also remove the evidence the generator was using. Check the output, not just the handler.
+
+## How I pinned it
+
+The test runs the real handler methods in a child process, with the outbound dependency replaced by a recorder, and asserts:
+
+- no fatal error
+- status 410 and the retirement code
+- the list of database writes is empty
+- the list of calls to that dependency is empty
+
+The two empty lists are the useful assertions. A status check alone would pass for a handler that did its old work and then said "retired" on the way out.
+
+## The bookkeeping
+
+The repository keeps a list of operations with no success-response schema, and a gate that only lets that list shrink. The retired operations left the list, not because anyone wrote a schema, but because they no longer declare a success response at all. A reject-only operation counts as a complete contract.
+
+## What it costs
+
+The routes still exist. Someone has to remember that they are there on purpose, which is why the code carries a dated comment saying so, and the override file says why the routes are still described. And 410 is a promise that the operation is not coming back under that path. If you think it might, this is the wrong status.
+
+There is also no sunset period in what I've described. If your callers are third parties with their own release cycles, you would announce a date first and serve the old behaviour until then. This is the end state, not the migration plan.
+
+## What I took from it
+
+- Deleting a route and retiring an operation are different decisions. Choose on purpose.
+- A retired handler should have no inputs, no side effects and one answer.
+- Regenerate the docs and read them after you remove code.
+
+— Eric Gitangu
