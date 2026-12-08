@@ -1,0 +1,72 @@
+---
+published: true
+title: "Mark it done after the money moves: a webhook claim that shouldn't lose a credit | Eric Gitangu"
+description: "Eric Gitangu on crediting a card top-up exactly once from an at-least-once webhook: claim first, mark done after the credit, take over stale claims, 503 for retry."
+date: "2026-12-08"
+tags: ["Eric Gitangu", "backend", "architecture", "payments", "reliability"]
+---
+
+I'm Eric Gitangu. I work on backend and platform systems for a mobility/fintech platform. This one is about a card top-up that had to be credited exactly once, by a webhook the provider is free to deliver twice, or late. The change is built and tested on a release-candidate branch. It is not live in production yet.
+
+## The shape of the problem
+
+A top-up has two halves. The client collects the card and any extra authentication step. Then the money moves, and the provider tells us with a webhook. The webhook is the only place a wallet gets credited. Everything else, including the "confirm" endpoint the client apps call, is not allowed to credit anything.
+
+That rule is easy to state and awkward to keep, because a webhook is at-least-once delivery. You will see duplicates. You will see a delivery land while the first one is still working. And you may see a worker stop halfway through, after it has decided to credit and before the credit has happened.
+
+Each of those failures pulls the design in a different direction:
+
+- Duplicates mean you need a per-charge claim, so a second delivery can't credit again.
+- A worker that stops mid-credit means a claim can be held by someone who will never finish.
+- A 503 is what brings the provider's retry back, so "I'm busy" and "I'm done" must not both look like 200.
+
+## Claim first, mark done last
+
+The first version of a claim is a lock: take it, credit, move on. The detail that matters is when the claim becomes "done".
+
+If you mark it done before the credit lands, a stall in between turns the claim into a tombstone. Every retry sees "done", answers 200, and the credit is lost. Nobody is alerted, because every delivery succeeded.
+
+So the order I settled on:
+
+1. Take the claim for that charge.
+2. Re-read the top-up record and check it is still pending.
+3. Credit.
+4. Only then mark the claim done.
+
+A delivery that finds the claim held answers 200 only if it is done. Otherwise it answers 503 and the provider's retry comes back later.
+
+## When the holder never finishes
+
+A 503 forever is not a design. If the claim is not done and older than a window (a fixed number of minutes), the next delivery takes it over. The take-over is a single atomic step, and it happens after the top-up record has been re-read as pending.
+
+That re-read is what separates recovering a lost credit from crediting twice.
+
+## When nothing moved
+
+Some outcomes mean the credit did not happen and nothing was changed: the credit call reported it did not land, or the payment was rejected downstream. For those, the handler puts the top-up record back to pending, releases the claim, and answers 503. The provider's retry gets a clean attempt.
+
+Anything else keeps the claim and logs for reconciliation, so an unexpected outcome never turns into an automatic second try on money.
+
+One more rule sits in front of all of this: a charge that was refunded, fully or partly, or is under dispute, isn't credited by this path. The webhook checks that before it takes a claim.
+
+## The confirm endpoint stays out of it
+
+The other half of the same change was the client apps. Top-ups are a two-step payment: the client step finishes, and then the server confirms. A client step finishing is not the same as a charge succeeding, so the client can't be the thing that reports success.
+
+The server-side confirm endpoint credits nothing. The webhook stays the single credit path, which is what makes the claim logic above enough on its own.
+
+## What I'd tell someone building this
+
+- Mark the claim done after the effect, not before. A claim that outlives its worker needs an expiry and an atomic take-over.
+- Re-read the business row after you take a claim, every time. The claim tells you who is working; the row tells you what is true.
+- Make "retry me" and "all done" different answers. 200 means done. 503 means come back.
+- Keep exactly one path that moves money. Every other endpoint can ask, confirm or report, but not credit.
+- Decide which outcomes should not retry automatically, and log them for reconciliation instead.
+
+## The trade-off
+
+A longer window means a stalled credit sits longer before a retry recovers it. A shorter window risks taking over a slow but healthy worker. The re-read of the row is a guard against that, not a reason to make the window tiny.
+
+A generic sketch of the handler and a test that runs is in a gist: https://gist.github.com/ericgitangu/fb78aae7cb398adc5cb58638ec3e3990
+
+— Eric Gitangu
