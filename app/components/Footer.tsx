@@ -32,6 +32,14 @@ export function Footer() {
 							{item.name}
 						</Link>
 					))}
+					<a
+						className={styles.link}
+						href="https://resume.ericgitangu.com"
+						target="_blank"
+						rel="me noopener noreferrer"
+					>
+						Resume
+					</a>
 				</nav>
 
 				<ul className={styles.socials}>
