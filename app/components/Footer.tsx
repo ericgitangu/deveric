@@ -59,8 +59,6 @@ export function Footer() {
 
 				<p className={styles.meta}>
 					&copy; {year} Eric Gitangu — Senior Software Engineer &amp; Architect.
-					<br />
-					Built with Next.js, deployed on Vercel.
 				</p>
 			</div>
 		</footer>
