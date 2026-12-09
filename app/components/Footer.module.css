@@ -1,0 +1,118 @@
+/* Global site footer. A server-rendered, fully crawlable internal-link surface
+   on every page — it closes the internal-linking gap that left /about orphaned
+   and gave Google no link path from the homepage into the content. Brand marks
+   reuse the self-hosted /logos/brands/<brand>.svg set, painted with a CSS mask. */
+
+.footer {
+	margin-top: 6rem;
+	border-top: 1px solid rgba(63, 63, 70, 0.4); /* zinc-700/40 */
+	background: rgba(0, 0, 0, 0.3);
+	backdrop-filter: blur(4px);
+	padding: 3rem 1.5rem 2.5rem;
+}
+
+.inner {
+	max-width: 56rem;
+	margin: 0 auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1.75rem;
+	text-align: center;
+}
+
+.nav {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.5rem 1.5rem;
+}
+
+.link {
+	color: #a1a1aa; /* zinc-400 */
+	font-size: 0.875rem;
+	text-decoration: none;
+	transition: color 0.2s ease;
+}
+
+.link:hover,
+.link:focus-visible {
+	color: #fafafa; /* zinc-50 */
+	outline: none;
+}
+
+.link:focus-visible {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+.socials {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 1.25rem;
+}
+
+.social {
+	--brand: #a1a1aa;
+	display: inline-flex;
+	width: 1.375rem;
+	height: 1.375rem;
+	/* Each profile shows its own brand mark in its brand colour (set inline via
+	   --brand), slightly dimmed at rest so the row reads as a cohesive set, then
+	   lit on hover/focus. */
+	color: var(--brand);
+	opacity: 0.82;
+	transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.social:hover,
+.social:focus-visible {
+	opacity: 1;
+	transform: translateY(-2px);
+	outline: none;
+}
+
+.social:focus-visible {
+	outline: 2px solid var(--brand);
+	outline-offset: 4px;
+	border-radius: 4px;
+}
+
+.icon {
+	display: block;
+	width: 100%;
+	height: 100%;
+	background: currentColor;
+	-webkit-mask: var(--logo) center / contain no-repeat;
+	mask: var(--logo) center / contain no-repeat;
+}
+
+.meta {
+	color: #52525b; /* zinc-600 */
+	font-size: 0.75rem;
+	line-height: 1.5;
+}
+
+/* Accessible label for the icon-only social links (visually hidden). */
+.srOnly {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.social {
+		transition: color 0.2s ease;
+	}
+	.social:hover,
+	.social:focus-visible {
+		transform: none;
+	}
+}
