@@ -8,6 +8,7 @@ import { SnackbarProvider } from "@/context/SnakebarContext";
 import { HapticSnackbarProvider } from "@/context/HapticSnackbarContext";
 import { PWAInstallPrompt } from "./components/PWAInstallPrompt";
 import { BusinessCardPanel } from "./components/BusinessCardPanel";
+import { Footer } from "./components/Footer";
 import { CommandPalette } from "./components/search/CommandPalette";
 import Script from "next/script";
 import {
@@ -155,6 +156,7 @@ export default function RootLayout({
 						<Analytics />
 						<SpeedInsights />
 						{children}
+						<Footer />
 						<CommandPalette />
 						<BusinessCardPanel />
 						<PWAInstallPrompt />
