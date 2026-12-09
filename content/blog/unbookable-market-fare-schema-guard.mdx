@@ -1,0 +1,82 @@
+---
+published: true
+title: "Every ride refused in one market: one fare schema for the save gate and the backfill | Eric Gitangu"
+description: "Eric Gitangu on a market that stopped taking rides over mis-shaped pricing data: one schema for the save gate and the backfill, re-key first, no invented rates, delta writes."
+date: "2026-12-09"
+tags: ["Eric Gitangu", "backend", "architecture", "reliability", "data modeling"]
+---
+
+I'm Eric Gitangu. I work on backend and platform systems for a mobility/fintech platform. This one is about a market that stopped taking rides because its pricing data had the wrong shape, and about making that impossible to save again. I repaired the one broken market by hand. The code that prevents a repeat is built and tested on a branch. It is not in production yet.
+
+## What broke
+
+Pricing lives in one document per market: a block of rates for each vehicle category. Two things were wrong in one market.
+
+First, the fare blocks used an older vocabulary: a base fare, a minimum fare, a per-minute rate under a name the booking path doesn't read, a waiting charge under another name, a commission. The booking path reads a different, current set of names, and it also wants an on/off flag per category. That market's blocks had no flag. A missing flag reads as off, so every ride request was refused even though the prices were all there.
+
+Second, the market's service-area outline crossed itself, a bow tie, and that market's home screen stopped working.
+
+Nothing on the save path refused either shape.
+
+## The data fix was the easy part
+
+Repairing one market by hand was two data fixes in the admin console. The real question was what happens to the next market, and to every market that might already be in the old shape.
+
+I looked at three options:
+
+1. **Reject bad saves and stop there.** The live fare editor still posts the older names, so a strict gate on its own would have turned every save on that screen into an error.
+2. **Fix markets by hand as they surface.** Each one is an outage first and a fix second.
+3. **One module that knows the current vocabulary**, used by the save gate and by a backfill job alike, so validation and migration can't drift apart.
+
+I took the third.
+
+## The save path: re-key first, then validate
+
+Before anything is checked, the posted block is mapped forward from the older names, without changing a price:
+
+- A value already stored under the new name is never overwritten.
+- Where two older names could feed the same new one, the charged floor beats the base.
+- Once mapped, the older keys are dropped.
+
+Then the gate runs over the whole map, and these are refusals:
+
+- A rate that is missing, not a number, not finite, or negative. Nothing slips through as an accidental free price, and no missing rate gets invented to make a form pass.
+- A category that isn't a block at all.
+- A key that is still foreign after the re-key.
+
+The on/off flags get their own rule: they are never inferred from the presence of prices. A partial edit keeps whatever flags are stored, so tweaking one rate can't silently switch a live category off. A brand new category starts off.
+
+The outline check is a plain geometry test: do any two non-adjacent edges cross? Adjacent edges and the closing pair are skipped. The save refuses a crossing ring before anything is written.
+
+## The backfill
+
+The planner is a pure function: stored fare map in, completed map and a list of what changed out. The job around it is thin.
+
+- Dry run by default. Applying is an explicit second word.
+- Idempotent. A market already in the current shape produces an empty plan, so a second run writes nothing.
+- It fills only structural keys whose absence the reader already treats as zero or off. A missing rate stays missing and is reported for a human to price.
+- It lists every active market where no category is bookable. It never turns one on.
+
+## Two things I got wrong on the first pass
+
+**It wrote whole documents back.** My first backfill replaced the entire fare block for each market and leaned on running in a quiet window. That is a promise about what other people won't do. An admin edit landing mid-run could be overwritten. Now the planner emits a flat delta: set only the keys that were added or re-keyed, unset only the ones dropped, targeted at that one record. It also records a change only when the database driver confirms a write happened, and an unknown count is treated as zero.
+
+**A default that wasn't a no-op.** The backfill's default for the displayed arrival estimate differed from the fallback the fare calculation already uses when that value is absent, so the migration wasn't the no-op it was meant to be. I aligned it to the reader's fallback. The rule I took from it: a backfill default has to equal what the reader already assumes when the key is missing. Otherwise it is a behaviour change dressed up as a migration.
+
+## Tests
+
+I wrote them red first. They pin that re-keying keeps every price, that a partial edit can't turn off a live category, that bad rates are refused, that the delta is idempotent, and that a bow tie fails where a square passes.
+
+A generic sketch of the schema module and its tests, with invented names and no dependencies, is in a gist: https://gist.github.com/ericgitangu/a92a018659438d663b99ce1a3ab69743
+
+## What I'd tell someone building this
+
+- If your read path treats absence as "off", every missing key is an outage waiting for its market.
+- Make the validator and the migration the same code, or they will disagree.
+- A backfill default should match what the reader already assumes, so the migration changes nothing.
+- Write deltas, not documents. Don't rely on nobody else editing during your run.
+- Report what you can't safely decide. Missing prices and markets with nothing bookable go to a person.
+
+The hand repair is live. The schema module, the save gate and the backfill are built and tested, and are not in production yet.
+
+— Eric Gitangu
