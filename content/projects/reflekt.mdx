@@ -46,8 +46,8 @@ Every generated prompt is a paid API call. A request-rate limit stops bursts but
 | Layer | Protects against | How |
 | --- | --- | --- |
 | Request rate | Bursts and runaway clients | API Gateway throttle on the generate endpoint |
-| Per-user quota | One account draining the budget | 5 a day on the free tier, with higher tiers ready to sell |
-| Shared ceiling | Many accounts doing it together | A daily cap across all free users, so paying users are never blocked by it |
+| Per-user quota | One account draining the budget | 5 a day on the free tier, with higher caps defined for paid tiers |
+| Shared ceiling | Many accounts doing it together | A daily cap across all free users that paid tiers skip |
 | Cost per call | Oversized requests | Validated input and a hard cap on output tokens |
 
 The decisions behind it:
