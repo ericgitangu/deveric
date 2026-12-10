@@ -1,13 +1,23 @@
 ---
 title: Reflekt Journal
-description: Journaling PWA with AI sentiment analysis and reflections, backed by Rust Lambda microservices on AWS.
+description: A live journaling app with AI reflections. Rust microservices on AWS, layered rate limiting on AI spend, and self-service data deletion.
 date: "2024-12-07"
 url: https://reflect.ericgitangu.com/
 repository: ericgitangu/refleckt_journal_app
 published: true
 ---
 
-A journaling app that runs sentiment analysis and keyword extraction on entries and generates reflections from them.
+A journal that reads along: write an entry and Claude replies with its mood, its themes and a question to think about. I designed it, built it and run it in production at [reflect.ericgitangu.com](https://reflect.ericgitangu.com/), and the [source is public](https://github.com/ericgitangu/refleckt_journal_app).
+
+## Engineering highlights
+
+Each of these links to the code.
+
+- **AI spend has a ceiling.** Prompt generation is rate limited by request rate, per user, across all free users and per call ([quota logic](https://github.com/ericgitangu/refleckt_journal_app/blob/main/backend/prompts-service/src/quota.rs), [pull request](https://github.com/ericgitangu/refleckt_journal_app/pull/20)).
+- **Deleting your account deletes your data.** The deletion service takes identity only from the verified token, can only query and delete, and never reports a partial deletion as success ([source](https://github.com/ericgitangu/refleckt_journal_app/tree/main/backend/account-service/src)).
+- **The browser never holds the backend token.** It is created on the server from the encrypted session when a request needs it ([source](https://github.com/ericgitangu/refleckt_journal_app/blob/main/frontend/lib/auth/backend-token.ts)).
+- **Writing doesn't wait for the AI.** Saving an entry publishes an event, and the analysis arrives a few seconds later.
+- **Nothing runs while nobody is writing.** Lambda and on-demand DynamoDB, all defined in [one template](https://github.com/ericgitangu/refleckt_journal_app/blob/main/backend/infrastructure/template.yaml), with server logs deleted after 30 days.
 
 ## Built with
 
