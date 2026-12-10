@@ -1,0 +1,117 @@
+---
+published: false
+title: "Check stop_reason before you parse the reply | Eric Gitangu"
+description: "Eric Gitangu on an LLM call in Rust that fails closed: structured output, the provider's own error surfaced, and refused or cut-off replies treated as errors."
+date: "2026-12-10"
+tags: ["Eric Gitangu", "rust", "llm", "architecture", "error handling"]
+---
+
+I'm Eric Gitangu. [Reflekt](https://github.com/ericgitangu/refleckt_journal_app) is a journaling app I build in the open. A Rust service sends an entry to a model and gets back a sentiment, a score, some keywords, a short insight and a question to think about.
+
+I rewrote the Claude version of that call this week. The model bump was the reason to open the file. The more interesting part was deciding what counts as an answer.
+
+## What the old call did
+
+It asked for JSON in the system prompt, sent a `temperature`, and deserialized the reply into a struct that expected a list of content blocks, each with a `text` field. Then it parsed the first block's text as JSON, and defaulted anything missing: no sentiment became `neutral`, no score became `0.0`.
+
+Reading it again, I didn't like four things:
+
+- An API error has no `content` list. So the error I'd see was "failed to parse the response", and the provider's actual message was thrown away.
+- The first block isn't promised to be text. A model that thinks can put a thinking block ahead of it.
+- Nothing looked at why the model stopped. A refusal and a reply cut off at the token limit went down the same path as a finished one.
+- "Format your response as JSON" is a request, not a contract.
+
+## The request
+
+The default model is now `claude-haiku-5-5`, still overridable from the environment. `temperature` is gone, because that model rejects a non-default value. Thinking is off and effort is low: this is a short extraction.
+
+The shape moved out of the prose and into a schema:
+
+```rust
+"output_config": {
+    "effort": "low",
+    "format": {
+        "type": "json_schema",
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sentiment", "sentiment_score", "keywords",
+                         "suggested_categories", "insights", "reflections"],
+            // properties omitted here
+        }
+    }
+}
+```
+
+## The reply
+
+The whole decision is one small function with three checks, in this order:
+
+```rust
+/// The analysis object from a Messages API reply, or why there isn't one.
+fn anthropic_analysis(response: &Value) -> Result<Value, JournalError> {
+    let fail = |why: String| JournalError::ExternalApiError(why);
+
+    if let Some(message) = response["error"]["message"].as_str() {
+        return Err(fail(format!("Anthropic API error: {}", message)));
+    }
+    if let Some(reason @ ("refusal" | "max_tokens")) = response["stop_reason"].as_str() {
+        return Err(fail(format!("Anthropic gave no complete analysis: {}", reason)));
+    }
+    let text = response["content"]
+        .as_array()
+        .and_then(|blocks| blocks.iter().find(|b| b["type"] == "text"))
+        .and_then(|block| block["text"].as_str())
+        .ok_or_else(|| fail("Empty response from Anthropic".into()))?;
+
+    serde_json::from_str(text).map_err(|e| fail(format!("Failed to parse analysis JSON: {}", e)))
+}
+```
+
+**The provider's error first.** If it told me what was wrong, that sentence should be in my logs, not a deserialization complaint about a missing field.
+
+**Then, did it finish?** A schema describes a complete reply. A refusal comes back as a normal HTTP 200, and a reply that hits `max_tokens` can stop halfway through an object. Both are errors here, before anything tries to read them.
+
+**Then find the text block by type,** not by position.
+
+## The trade-off
+
+You can argue the other way on `max_tokens`. A cut-off reply might already contain the sentiment and the keywords, and a lenient parser could salvage them. For a chat window, showing partial text is often right: a person can see it stopped.
+
+This output isn't read as it arrives. It gets stored next to the entry. A half result saved as a whole one looks exactly like a real analysis later, and nothing marks it as the one to redo. An error is visible. So I'd rather have no analysis than a quietly wrong one.
+
+## What a schema doesn't buy you
+
+The schema gives me the shape. It doesn't give me every constraint my storage has. The keyword lists go into DynamoDB string sets, which reject empty strings and repeated values, and an array of strings can happily hold both. So there is still a small filter between the model and the table:
+
+```rust
+fn string_set(value: &Value) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for item in value.as_array().into_iter().flatten().filter_map(Value::as_str) {
+        if !item.trim().is_empty() && !out.iter().any(|seen| seen == item) {
+            out.push(item.to_string());
+        }
+    }
+    out
+}
+```
+
+The score is clamped to the -1 to 1 range for the same reason: the schema says "number", not "number in this range".
+
+The lookup is quadratic in the number of keywords. The prompt asks for five, so I'm not going to add a hash set for it.
+
+## What I haven't fixed
+
+The `unwrap_or("neutral")` and `unwrap_or(0.0)` defaults are still there after the parse. With the fields required by the schema they shouldn't fire on a finished reply, but "shouldn't" is the word I was trying to get rid of. The better version deserializes into a typed struct and lets a missing field be an error like the rest.
+
+## Testing it without calling anything
+
+Because building the request and reading the reply are plain functions, the tests need no network and no key. They check that the request carries no `temperature`, that a text block is found even when a thinking block comes first, that an API error message survives, and that `refusal` and `max_tokens` both come back as errors.
+
+There's a dependency-free version of the gate with its own tests in this gist: https://gist.github.com/ericgitangu/430ce5fa23b232366219fd497f82a259
+
+The change is merged to main in the [repo](https://github.com/ericgitangu/refleckt_journal_app).
+
+Where do you draw the line: is there a case where you'd keep a truncated structured reply?
+
+— Eric Gitangu
