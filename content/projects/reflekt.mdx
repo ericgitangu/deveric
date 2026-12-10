@@ -14,26 +14,51 @@ A journaling app that runs sentiment analysis and keyword extraction on entries 
 - Next.js 14 (App Router), React 18, TypeScript
 - Tailwind CSS, shadcn/ui, Jotai, SWR
 - Rust on AWS Lambda (ARM64)
-- DynamoDB, API Gateway (REST), EventBridge, Cognito, AWS SAM
-- OpenAI and Anthropic APIs
+- DynamoDB, API Gateway (REST), EventBridge, AWS SAM
+- NextAuth with Google sign-in
+- Anthropic API (Claude Haiku)
 
 ## Features
 
 - Sentiment analysis, keyword and theme extraction, and mood tracking over time
-- Dynamic writing prompts and tag suggestions
-- Entry search and export
+- Writing prompts, including new ones generated from themes and a mood you choose
+- Tag suggestions
+- Entry search and export, and self-service account deletion
 - Installable PWA with offline support through service workers
 
 ## Backend
 
-Six Rust Lambda services, with EventBridge carrying async events:
+Eight Rust Lambda services, with EventBridge carrying async events:
 
 - `entry-service`: CRUD
-- `ai-service`: OpenAI and Anthropic calls
+- `ai-service`: entry analysis with Claude
 - `analytics-service`: stats and trends
-- `prompts-service`: dynamic prompts
+- `prompts-service`: the prompt library and rate-limited generation
 - `settings-service`: user preferences
+- `gamification-service`: points, streaks and achievements
+- `account-service`: account deletion
 - `authorizer`: JWT validation
+
+## Rate limiting, from four angles
+
+Every generated prompt is a paid API call. A request-rate limit stops bursts but says nothing about the monthly bill, and a per-user quota does nothing against a hundred new accounts. So each risk gets its own limit:
+
+| Layer | Protects against | How |
+| --- | --- | --- |
+| Request rate | Bursts and runaway clients | API Gateway throttle on the generate endpoint |
+| Per-user quota | One account draining the budget | 5 a day on the free tier, with higher tiers ready to sell |
+| Shared ceiling | Many accounts doing it together | A daily cap across all free users, so paying users are never blocked by it |
+| Cost per call | Oversized requests | Validated input and a hard cap on output tokens |
+
+The decisions behind it:
+
+- **No race for the last slot.** The limit check and the increment are one conditional DynamoDB write. Against the live table, ten parallel requests with a limit of three let exactly three through.
+- **Fail closed.** If usage can't be checked, nothing is spent.
+- **Fair to the user.** A failed call the provider didn't bill is handed back.
+- **Honest responses.** Over your own quota is a `429` with `Retry-After`. Over the shared ceiling is a `503`, because you did nothing wrong. The UI says when you can generate again.
+- **No idle cost.** Counters sit in an on-demand table and expire by TTL, so there's no Redis to run.
+
+The trade-off: enough sign-ups can exhaust the shared ceiling for other free users until it resets. For a free feature, a bounded bill matters more.
 
 ## Preview
 
