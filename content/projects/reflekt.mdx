@@ -16,8 +16,29 @@ Each of these links to the code.
 - **AI spend has a ceiling.** Prompt generation is rate limited by request rate, per user, across all free users and per call ([quota logic](https://github.com/ericgitangu/refleckt_journal_app/blob/main/backend/prompts-service/src/quota.rs), [pull request](https://github.com/ericgitangu/refleckt_journal_app/pull/20)).
 - **Deleting your account deletes your data.** The deletion service takes identity only from the verified token, can only query and delete, and never reports a partial deletion as success ([source](https://github.com/ericgitangu/refleckt_journal_app/tree/main/backend/account-service/src)).
 - **The browser never holds the backend token.** It is created on the server from the encrypted session when a request needs it ([source](https://github.com/ericgitangu/refleckt_journal_app/blob/main/frontend/lib/auth/backend-token.ts)).
-- **Writing doesn't wait for the AI.** Saving an entry publishes an event, and the analysis arrives a few seconds later.
+- **Writing doesn't wait for the AI.** Saving an entry publishes an event, and the analysis arrives a few seconds later ([source](https://github.com/ericgitangu/refleckt_journal_app/tree/main/backend/ai-service/src)).
 - **Nothing runs while nobody is writing.** Lambda and on-demand DynamoDB, all defined in [one template](https://github.com/ericgitangu/refleckt_journal_app/blob/main/backend/infrastructure/template.yaml), with server logs deleted after 30 days.
+
+## Rate limiting, from four angles
+
+Every generated prompt is a paid API call. A request-rate limit stops bursts but says nothing about the monthly bill, and a per-user quota does nothing against a hundred new accounts. So each risk gets its own limit:
+
+| Layer | Protects against | How |
+| --- | --- | --- |
+| Request rate | Bursts and runaway clients | API Gateway throttle on the generate endpoint |
+| Per-user quota | One account draining the budget | 5 a day on the free tier, with higher caps defined for paid tiers |
+| Shared ceiling | Many accounts doing it together | A daily cap across all free users that paid tiers skip |
+| Cost per call | Oversized requests | Validated input and a hard cap on output tokens |
+
+The decisions behind it:
+
+- **No race for the last slot.** The limit check and the increment are one conditional DynamoDB write. Against the live table, ten parallel requests with a limit of three let exactly three through.
+- **Fail closed.** If usage can't be checked, nothing is spent.
+- **Fair to the user.** A failed call the provider didn't bill is handed back.
+- **Honest responses.** Over your own quota is a `429` with `Retry-After`. Over the shared ceiling is a `503`, because you did nothing wrong. The UI says when you can generate again.
+- **No idle cost.** Counters sit in an on-demand table and expire by TTL, so there's no Redis to run.
+
+The trade-off: enough sign-ups can exhaust the shared ceiling for other free users until it resets. For a free feature, a bounded bill matters more.
 
 ## Built with
 
@@ -48,27 +69,6 @@ Eight Rust Lambda services, with EventBridge carrying async events:
 - `gamification-service`: points, streaks and achievements
 - `account-service`: account deletion
 - `authorizer`: JWT validation
-
-## Rate limiting, from four angles
-
-Every generated prompt is a paid API call. A request-rate limit stops bursts but says nothing about the monthly bill, and a per-user quota does nothing against a hundred new accounts. So each risk gets its own limit:
-
-| Layer | Protects against | How |
-| --- | --- | --- |
-| Request rate | Bursts and runaway clients | API Gateway throttle on the generate endpoint |
-| Per-user quota | One account draining the budget | 5 a day on the free tier, with higher caps defined for paid tiers |
-| Shared ceiling | Many accounts doing it together | A daily cap across all free users that paid tiers skip |
-| Cost per call | Oversized requests | Validated input and a hard cap on output tokens |
-
-The decisions behind it:
-
-- **No race for the last slot.** The limit check and the increment are one conditional DynamoDB write. Against the live table, ten parallel requests with a limit of three let exactly three through.
-- **Fail closed.** If usage can't be checked, nothing is spent.
-- **Fair to the user.** A failed call the provider didn't bill is handed back.
-- **Honest responses.** Over your own quota is a `429` with `Retry-After`. Over the shared ceiling is a `503`, because you did nothing wrong. The UI says when you can generate again.
-- **No idle cost.** Counters sit in an on-demand table and expire by TTL, so there's no Redis to run.
-
-The trade-off: enough sign-ups can exhaust the shared ceiling for other free users until it resets. For a free feature, a bounded bill matters more.
 
 ## Preview
 
