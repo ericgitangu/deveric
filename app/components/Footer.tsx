@@ -40,6 +40,12 @@ export function Footer() {
 					>
 						Resume
 					</a>
+					<a className={styles.link} href="https://reflect.ericgitangu.com">
+						Reflekt
+					</a>
+					<a className={styles.link} href="https://agent-plane.ericgitangu.com">
+						AgentPlane
+					</a>
 				</nav>
 
 				<ul className={styles.socials}>
