@@ -1,0 +1,63 @@
+---
+published: true
+title: "The dropdown saved to the wrong field: a driver category gate, and offered is not bookable | Eric Gitangu"
+description: "Eric Gitangu on an admin category dropdown that wrote a field matching never reads, and the pure gate that replaces it. Built and tested on a branch, not in production."
+date: "2026-12-11"
+tags: ["Eric Gitangu", "backend", "architecture", "api design", "testing"]
+---
+
+I'm Eric Gitangu. I work on backend and platform systems for a mobility/fintech platform. This one is about an admin dropdown that saved a value into a field the matching engine never reads, and the gate I wrote to replace it. In [my last write-up](https://developer.ericgitangu.com/blog/model-needs-a-maker-referential-coherence-gate) I recorded this write as owed. The changes described here are built and tested on branches. They are not in production yet, so the gaps below are still open today.
+
+## The dropdown that saved and did nothing
+
+On the admin screen for a driver there is a "vehicle category" select: the kind of ride this driver can take. The list in the select holds category ids. The save wrote the picked id into the driver's vehicle-type field.
+
+Those are two different things. The vehicle-type field holds a reference to a vehicle, not a category. Matching reads a separate category field, and it only matches when that value is a real id, not a string. A vehicle reference isn't a category id anyway.
+
+So by the code, the save never reached what matching compares, and nothing on the screen said so.
+
+## Step one: stop the dead write
+
+On the branch, I made the category read-only in the edit modal and removed the write from the client. A control that looks live and isn't is worse than a label. The note next to the old field already said the proper write was owed, and why.
+
+The overview read had a similar habit. When the category was empty it fell back to the vehicle-type value. On the branch it reads the category field only, and an empty category stays empty.
+
+## Step two: write the field matching reads
+
+The new write is a gate. The controller supplies facts, the gate returns ok or a stable code, and nothing is written on a refusal. The category has to be:
+
+- a well-formed id,
+- a category that exists,
+- active,
+- offered in the driver's own location, which means the location lists it and has a fare row for it with at least one service switched on.
+
+A driver with no valid location is refused too, with a message to set the location first, because there is nothing to check the category against.
+
+The value is stored as a real id, not a string, because that is what matching compares.
+
+The gate is a pure function, the same shape as my last one. It needs no database, so the test is a table of inputs: a refusal for each rule, one happy path, and a separate check that a string stored in the category field is reported as not matchable even when the id is offered. The controller does at most two single-record reads, and only when a category is in the request. The audit entry records the old and new id and nothing else.
+
+The overview read also reports whether the stored category is matchable, and the list of categories the driver's location offers. The edit modal fills its select from that list, so the select offers only values that pass the gate at the moment it is read.
+
+## The other end: offered, but not bookable
+
+"Offered in the location" needed the same care on the location side. A location lists the categories it offers, and each category carries a fare row. Today nothing stops a category from being offered with no fare, or with every service off, so a category can be offered that riders cannot book.
+
+On the branch, the location save refuses an offered category that has no fare row, or whose fare enables no service, with a coded refusal that names the category. A fare can arrive in the same save as the offered list, so an operator can add a category and its fare in one step.
+
+The admin read also says which offered categories are not bookable, and why. That answer is computed in one place, from the same conditions the booking path applies, which makes the screen and the booking path much less likely to drift. One batched read fetches the categories, so there is no query per item.
+
+## What it costs
+
+- Two places now carry the rule "offered with an enabled fare": the driver check and the location check. Each is tested, but they are separate copies. A shared module is the obvious next step and I haven't done it yet.
+- A stored category that the location no longer offers shows as not matchable on the overview. The read reports it. It does not rewrite it.
+- The gate is only as right as the facts it is fed. If the controller reads the wrong location, the decision is correct about the wrong place. The reads are kept small and next to the call.
+- A gate checks the world at one moment. The select can be stale by the time someone saves, which is why the write checks again.
+
+## What I'd keep
+
+When a screen edits a value some other system reads, find the exact field and the exact type that system compares, and write that.
+
+Then check the second thing too. A value can be well-formed, present and valid and still be one that nothing can act on. Put that check at the write, as a pure decision with a code for each refusal, so the screen stops promising things the rest of the system can't keep.
+
+A generic, runnable sketch of the idea is here: https://gist.github.com/ericgitangu/ae6ea5d74081efd9f9ff5a35f2522fbe. It is a simplified sketch with invented names, not the real gate.
