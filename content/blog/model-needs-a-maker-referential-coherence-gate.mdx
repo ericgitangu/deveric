@@ -1,0 +1,55 @@
+---
+published: true
+title: "A model needs a maker: referential coherence with no foreign keys, as a pure gate | Eric Gitangu"
+description: "Eric Gitangu on enforcing 'a model belongs to its maker' when the store has no foreign keys — a coherence rule written as a pure decision the controller feeds facts to, testable without a database."
+date: "2026-12-11"
+tags: ["Eric Gitangu", "backend", "architecture", "data modeling", "testing"]
+---
+
+I'm Eric Gitangu. I work on backend and platform systems for a mobility/fintech platform. This one is about a "belongs to" relationship — a vehicle's model belongs to its maker — that a document store won't enforce for you, and about putting the rule somewhere a test can reach without a database. Built and tested on a branch. Not in production yet.
+
+## A model needs a maker
+
+On an admin screen, an operator edits a driver's vehicle: maker, model, year. Maker and model aren't free text; they're references. Each maker has a set of models, and every model belongs to exactly one maker. The store behind this has no foreign keys, so nothing stops a row from pointing its model at one maker and its maker at another.
+
+Two things were actually broken:
+
+- The edit form couldn't set maker or model at all. The read that feeds the form returned only the decoded display names ("Toyota", "Corolla"), never the stored reference ids. A dropdown needs the id to preselect the current value and to tell whether you changed it. Names gave it nothing to bind to.
+- There was no rule on the write. Whatever the form posted got stored.
+
+So the fix had two halves: return the ids the form needs, and enforce coherence on the way in.
+
+## The read the form couldn't use
+
+The overview read handed the form human-readable names. That's fine for showing a row, useless for editing one. To preselect a dropdown you need the id it's keyed on, and to send a minimal update you need to diff the chosen id against the stored one. So the read now also returns the stored maker id, the stored model id, and the year.
+
+The year had its own small mess: a canonical year field, and an older one that some rows still carry. The read prefers the canonical field and falls back to the old one, so the form shows a year whichever field holds it, while new writes go to the canonical field only. A coalesce, basically — first non-empty wins — but worth writing once in a named spot so the read side and the write side can't quietly disagree about which field is the real one.
+
+## Coherence, written as facts and a decision
+
+The rules are small, but they interact:
+
+- If a maker is supplied, it has to exist.
+- A model can't be set without a maker.
+- If a model is supplied, it has to exist and its parent maker has to be the chosen maker.
+- If the maker changes and no model comes with it, refuse — the stored model belongs to the old maker.
+
+That last one is the one you forget. Changing just the maker quietly leaves a model hanging off the wrong parent, and every read afterward looks fine until someone filters by maker.
+
+I didn't want these four rules tangled into the controller next to the database calls, because then the only way to test them is with a database. So the decision is a pure function. The controller does the I/O — at most two single-document reads, one to check the maker exists, one to fetch the model's parent — and passes the answers in as plain facts: "maker exists: yes or no", "model's parent: this id". The function takes the posted body, the currently stored maker and model, and those facts, and returns ok or a reason. No database, no mocks; the test is a table of inputs. A refusal comes back as a 422 with the reason, not a quietly dropped field.
+
+The two reads only happen when the matching field is actually in the body, so an edit that doesn't touch maker or model costs nothing — no N+1, no "fetch everything just in case".
+
+## The debt I wrote down instead of hiding
+
+One honest thing came out of this. An older vehicle-type field is still accepted on the wire for old app builds, but the edit form no longer sends it, because the list the form shows and the id that field stores are two different kinds of id — wiring them together would store the wrong one. The proper write is owed, and it's recorded as owed, in a note next to the field, rather than quietly half-done. A comment that says "this is deliberately not handled yet, and here's why" is worth more than a clever line that looks handled and isn't.
+
+## What it costs
+
+The function is only as right as the facts it's fed. If the controller reads the wrong row, the decision is correct about the wrong thing. Those two reads are the trust boundary, and they're the part a unit test can't cover — so they're kept small, obvious, and right next to the call. Everything with branches lives in the pure function; everything with I/O is a straight line.
+
+## The part I'd keep
+
+When a value in one table has to point at a row in another and the store won't enforce it, enforce it at the write, and make the rule a decision that takes facts rather than a database handle. You get a rule you can read in one place and a test that's a table instead of a fixture. The I/O stays dumb; the thinking stays testable.
+
+A generic, runnable sketch of the coherence decision is here: https://gist.github.com/ericgitangu/92d24c5da45e342a6a1a64a731985f25
