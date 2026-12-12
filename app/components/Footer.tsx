@@ -18,6 +18,8 @@ const internalLinks = [
 	{ name: "Contact", href: "/contact" },
 	{ name: "Community", href: "/community" },
 	{ name: "Fun", href: "/fun" },
+	{ name: "Privacy", href: "/privacy" },
+	{ name: "Terms", href: "/terms" },
 ];
 
 export function Footer() {
