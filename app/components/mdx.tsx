@@ -2,6 +2,7 @@ import React, { ComponentPropsWithoutRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useMDXComponent } from "next-contentlayer2/hooks";
+import { AgentPlanePipeline } from "./AgentPlanePipeline";
 // Generic component type
 // React 19 types dropped the global JSX namespace; use React.JSX.
 type CustomComponent<T extends keyof React.JSX.IntrinsicElements> = React.FC<
@@ -252,6 +253,7 @@ const components = {
 	Image, // Mapping 'Image' from next/image if used in MDX
 	Figure,
 	FigureRow,
+	AgentPlanePipeline,
 };
 
 interface MdxProps {
