@@ -45,14 +45,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	}
 	const base = pageMetadata({
 		title: project.title,
-		description: project.description,
+		description: project.seoDescription ?? project.description,
 		path: `/projects/${project.slug}`,
 	});
 	// Point og:image / twitter:image at the per-project card
 	// (app/projects/[slug]/opengraph-image.tsx) instead of the inherited
 	// site-wide share image, so link previews are project-specific.
 	const ogImage = {
-		url: `/projects/${project.slug}/opengraph-image`,
+		url: project.image ?? `/projects/${project.slug}/opengraph-image`,
 		width: 1200,
 		height: 630,
 		alt: project.title,

@@ -1,0 +1,89 @@
+---
+published: true
+title: "The AI proposes, you decide: how I built AgentPlane | Eric Gitangu"
+description: "Eric Gitangu on AgentPlane: three LangGraph agents turn an epic into sized, assigned tasks, with forced structured output and a human approval gate."
+date: "2026-12-12"
+tags: ["Eric Gitangu", "ai agents", "langgraph", "llm", "architecture", "human in the loop", "project management"]
+image: "/og/agentplane.png"
+---
+
+I'm Eric Gitangu. [AgentPlane](/projects/agent-plane) is a small issue tracker with an AI planning team inside it. You type one big goal, the kind of thing a team calls an epic, and three agents hand back a plan: the tasks, how big each one is, and who should own it. Then they stop and wait for you.
+
+That last part is the whole design. This post is about why.
+
+## The short version, for everyone
+
+Ask a chatbot to plan a project and you get a confident page of text. Some of it is good. Some of it quietly isn't:
+
+- It names a teammate who isn't on your team.
+- It calls a task "a 4" when your team only sizes work as 1, 2, 3, 5 or 8.
+- It stops halfway, and nothing tells you.
+- It goes straight into your tracker, and nobody signed off.
+
+AgentPlane keeps the useful part and puts rules around the rest. The AI proposes. Every proposal is checked. A person accepts or rejects each one before it becomes real work.
+
+![Same AI, different rules: one big AI answer versus AgentPlane](/blog/agentplane/before-after.png)
+
+You can try it on the [live demo](https://agent-plane.ericgitangu.com). Replaying the sample run is free and makes no model call. Running your own epic needs the demo access code, because every run costs real money.
+
+## The pipeline, for engineers
+
+The backend is a LangGraph supervisor with three workers that run in order:
+
+1. **Decomposer.** Splits the epic into sub-issues. The prompt asks for 3 to 7, and the schema refuses more than 7.
+2. **Estimator.** Gives each sub-issue story points on a Fibonacci scale.
+3. **Assigner.** Suggests an owner from the project's actual roster.
+
+Each worker is a plain function from graph state to a state update. The supervisor owns routing and the error path. That keeps each worker testable on its own and swappable without touching the graph.
+
+I picked LangGraph over a higher-level agent framework because the graph is explicit. I own the routing, the shape of the state and how fine-grained the streaming is. The price is more wiring code, and owning checkpointing myself.
+
+## Rule 1: the model can't answer in prose
+
+Every worker calls the model with forced tool use. The estimator, for example, must call a tool called `submit_estimates`, and Pydantic validates what comes back. There is no "parse the JSON out of the reply and hope" step, so the output shape is something the tests pin down, not something I trust.
+
+I wrote about the same habit in Rust a few days ago: [check stop_reason before you parse the reply](/blog/check-stop-reason-before-parsing). Different language, same rule. A reply that isn't the shape you asked for is an error, not a default.
+
+## Rule 2: guard the places models drift
+
+Structured output fixes the shape. It doesn't fix the values. Two guards handle the values I've seen go wrong:
+
+- **Story points snap to the scale.** The model sometimes returns a 4. The estimator snaps any value to the nearest of 1, 2, 3, 5 and 8, so a 4 becomes a 3 and a 7 becomes an 8. A typo in the plan never becomes a value your board can't show.
+- **Owners must be real.** The assigner checks every suggested ID against the project's members. An ID that isn't on the roster becomes "unassigned" with a logged warning. It is never written as a reference to someone who doesn't exist.
+
+## Rule 3: show the work as it happens
+
+The agents service streams over server-sent events. After each worker finishes, the board gets that stage's proposals, so you watch the plan fill in: first the tasks, then the sizes, then the owners. A slow run feels like progress, not a frozen spinner.
+
+## Rule 4: a person decides
+
+Every sub-issue lands with the status `proposed`. Accept it and it moves to the backlog under the epic. Reject it and it's gone. Accepted issues keep a link back to the agent run that produced them, so "where did this task come from?" always has an answer.
+
+This is the rule I'd keep if I could only keep one. The model is good at a first draft of a plan. It has no idea what your team argued about last week.
+
+## Rule 5: a demo that can't run up a bill
+
+A public demo that calls a paid model needs guardrails, so the browser never talks to the Python services directly. It talks to the Next.js tier, which holds a server-side secret and forwards only the routes it knows. The services refuse anything without that secret.
+
+Model runs are capped per visitor and per day, and both caps fail closed. If the limiter breaks, you get an error, not a free run. Both services scale to zero on Cloud Run, so there is no idle spend between runs.
+
+## What it doesn't do yet
+
+I'd rather say this than have you find it:
+
+- There are no user accounts. Access is a shared demo code, and there is no role-based access control.
+- Run state lives in memory, so a restart loses a run in flight. I tried a durable Postgres-backed checkpointer and dropped it on a CockroachDB dialect mismatch.
+- The run caps also live in memory. They reset on a cold start and count per instance.
+
+These are scope choices for a portfolio project, and they're the next things I'd change for a real team.
+
+## The stack
+
+- Python, FastAPI, SQLAlchemy 2.0 async and Pydantic
+- LangGraph and langchain-anthropic, with forced tool use
+- Next.js 15 App Router, TypeScript and TanStack Query
+- CockroachDB, with MongoDB for an optional run log
+- Server-sent events, structured logging and OpenTelemetry
+- Docker Compose locally, Vercel and Google Cloud Run in deployment
+
+If you build with agents, I'd like to hear how you draw the line between what the model decides and what a person decides. The full case study, with a step-by-step replay of one run, is on the [AgentPlane project page](/projects/agent-plane).

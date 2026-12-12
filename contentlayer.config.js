@@ -46,6 +46,18 @@ export const Project = defineDocumentType(() => ({
 			type: "boolean",
 			required: false,
 		},
+		// Optional SERP/preview description (<= 158 chars). Falls back to
+		// description, which is cut at a word boundary for meta tags.
+		seoDescription: {
+			type: "string",
+			required: false,
+		},
+		// Optional static share card under public/ (1200x630). Overrides the
+		// generated per-project card.
+		image: {
+			type: "string",
+			required: false,
+		},
 	},
 	computedFields,
 }));
@@ -60,6 +72,9 @@ export const Post = defineDocumentType(() => ({
 		description: { type: "string", required: true },
 		date: { type: "date", required: true },
 		tags: { type: "list", of: { type: "string" } },
+		// Optional static share card under public/ (1200x630). Without it a post
+		// shares the site-wide card.
+		image: { type: "string", required: false },
 	},
 	computedFields,
 }));
