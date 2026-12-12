@@ -1,0 +1,120 @@
+/* Community page. Shares the Contact page's theme tokens and layout
+   (contact.module.css); this file adds the join button and the lists. */
+
+.join {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	margin-top: 1.75rem;
+	padding: 0.85rem 1.3rem;
+	border-radius: 999px;
+	background: #5865f2;
+	color: #fff;
+	font-weight: 600;
+	text-decoration: none;
+	transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.join:hover,
+.join:focus-visible {
+	transform: translateY(-2px);
+	box-shadow: 0 10px 30px -10px #5865f2;
+	outline: none;
+}
+
+.joinLogo {
+	width: 20px;
+	height: 20px;
+	background: currentColor;
+	-webkit-mask: url(/logos/brands/discord.svg) center / contain no-repeat;
+	mask: url(/logos/brands/discord.svg) center / contain no-repeat;
+}
+
+.section {
+	margin-top: clamp(2.5rem, 6vw, 4rem);
+}
+
+.heading {
+	margin: 0 0 1rem;
+	font-size: 0.8rem;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--text-faint);
+}
+
+.rooms {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 12px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+@media (min-width: 760px) {
+	.rooms {
+		grid-template-columns: repeat(3, 1fr);
+	}
+}
+
+.room {
+	padding: 18px 20px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--surface);
+}
+
+.roomName {
+	font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+	font-size: 0.9rem;
+	color: var(--accent);
+}
+
+.roomText {
+	margin: 0.5rem 0 0;
+	font-size: 0.92rem;
+	line-height: 1.55;
+	color: var(--text-dim);
+}
+
+.posts {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border-top: 1px solid var(--line);
+}
+
+.post {
+	display: flex;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 14px 2px;
+	border-bottom: 1px solid var(--line);
+	color: inherit;
+	text-decoration: none;
+}
+
+.post:hover .postTitle,
+.post:focus-visible .postTitle {
+	color: var(--accent);
+}
+
+.postTitle {
+	color: var(--text);
+	transition: color 0.2s ease;
+}
+
+.postDate {
+	flex: none;
+	font-size: 0.82rem;
+	color: var(--text-faint);
+}
+
+.more {
+	display: inline-block;
+	margin-top: 1rem;
+	font-size: 0.9rem;
+	color: var(--accent);
+	text-decoration: none;
+}

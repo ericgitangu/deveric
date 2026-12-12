@@ -23,6 +23,7 @@ const staticPages: StaticEntry[] = [
 	{ path: "/blog", changeFrequency: "daily", priority: 0.9 },
 	{ path: "/journal", changeFrequency: "weekly", priority: 0.7 },
 	{ path: "/certifications", changeFrequency: "monthly", priority: 0.7 },
+	{ path: "/community", changeFrequency: "weekly", priority: 0.7 },
 	{ path: "/contact", changeFrequency: "yearly", priority: 0.6 },
 	{ path: "/fun", changeFrequency: "monthly", priority: 0.5 },
 ];

@@ -220,6 +220,22 @@ export function contactPageSchema() {
   };
 }
 
+export function communityPageSchema({ description }: { description: string }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: "Deveric Engineering on Discord",
+    url: "https://developer.ericgitangu.com/community",
+    description,
+    about: {
+      "@type": "Organization",
+      name: "Deveric Engineering",
+      url: "https://developer.ericgitangu.com/community",
+      founder: PERSON,
+    },
+  };
+}
+
 // Convenience: drop a script tag with one or more schemas inline.
 export function jsonLdScript(schemas: object | object[]): string {
   return JSON.stringify(Array.isArray(schemas) ? schemas : [schemas]);
