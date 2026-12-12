@@ -99,11 +99,83 @@ export async function fetchDevto(): Promise<PlatformStats> {
 	return summarize(posts, null);
 }
 
-// Hashnode made its GraphQL API a paid (Pro) feature in May 2026, so the
-// page reads the publication's public RSS feed instead. The feed lists the
-// posts but carries no reaction or comment counts, so those stay unknown.
-const HASHNODE_FEED = "https://ericgitangu.hashnode.dev/rss.xml";
+// Hashnode's GraphQL API comes with the Pro plan, at the gql-beta host.
+// Reads need no token. The public RSS feed stays as the fallback: it lists
+// the posts but has no reaction or comment counts, so those stay unknown.
+const HASHNODE_API = "https://gql-beta.hashnode.com";
+const HASHNODE_HOST = "ericgitangu.hashnode.dev";
+const HASHNODE_USERNAME = "ericgitangu";
+const HASHNODE_PAGE = 20;
+const HASHNODE_MAX_PAGES = 5;
+const HASHNODE_FEED = `https://${HASHNODE_HOST}/rss.xml`;
 const MAX_FEED_BYTES = 2_000_000;
+
+// The posts connection is cursor-paged (first/after). The follower count
+// lives on the user; GraphQL answers the two fields independently.
+const HASHNODE_QUERY = `query Community($host: String!, $username: String!, $first: Int!, $after: String) {
+  publication(host: $host) {
+    posts(first: $first, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      edges { node { title url canonicalUrl publishedAt reactionCount responseCount } }
+    }
+  }
+  user(username: $username) { followersCount }
+}`;
+
+type HashnodePage = {
+	data?: {
+		publication?: {
+			posts?: {
+				pageInfo?: { hasNextPage?: boolean; endCursor?: string | null };
+				edges?: { node?: Record<string, unknown> }[];
+			};
+		} | null;
+		user?: { followersCount?: unknown } | null;
+	};
+	errors?: { message?: string }[];
+};
+
+async function hashnodePage(after: string | null): Promise<HashnodePage> {
+	return (await getJson(HASHNODE_API, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({
+			query: HASHNODE_QUERY,
+			variables: { host: HASHNODE_HOST, username: HASHNODE_USERNAME, first: HASHNODE_PAGE, after },
+		}),
+	})) as HashnodePage;
+}
+
+async function fetchHashnodeApi(): Promise<PlatformStats> {
+	const posts: ExternalPost[] = [];
+	let followers: number | null = null;
+	let after: string | null = null;
+	for (let i = 0; i < HASHNODE_MAX_PAGES; i++) {
+		const body = await hashnodePage(after);
+		const conn = body.data?.publication?.posts;
+		if (!conn) {
+			const why = body.errors?.map((e) => e.message).filter(Boolean).join("; ");
+			throw new Error(`Hashnode posts missing${why ? `: ${why}` : ""}`);
+		}
+		if (i === 0 && typeof body.data?.user?.followersCount === "number") {
+			followers = body.data.user.followersCount;
+		}
+		for (const edge of conn.edges ?? []) {
+			const p = edge.node ?? {};
+			posts.push({
+				title: String(p.title ?? ""),
+				url: String(p.url ?? ""),
+				publishedAt: String(p.publishedAt ?? ""),
+				reactions: num(p.reactionCount),
+				comments: num(p.responseCount),
+				slug: slugFromCanonical(p.canonicalUrl),
+			});
+		}
+		if (!conn.pageInfo?.hasNextPage || !conn.pageInfo.endCursor) break;
+		after = conn.pageInfo.endCursor;
+	}
+	return summarize(posts, followers);
+}
 
 function feedText(block: string, tag: string): string {
 	const m = block.match(new RegExp(`<${tag}>(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([\\s\\S]*?))</${tag}>`));
@@ -131,7 +203,7 @@ export function parseFeed(xml: string): ExternalPost[] {
 		.filter((p) => p.title && p.url.startsWith("https://"));
 }
 
-export async function fetchHashnode(): Promise<PlatformStats> {
+async function fetchHashnodeFeed(): Promise<PlatformStats> {
 	const res = await fetch(HASHNODE_FEED, {
 		signal: AbortSignal.timeout(TIMEOUT_MS),
 		cache: "no-store",
@@ -141,4 +213,14 @@ export async function fetchHashnode(): Promise<PlatformStats> {
 	const xml = (await res.text()).slice(0, MAX_FEED_BYTES);
 	if (!xml.includes("<rss")) throw new Error("Hashnode feed is not RSS");
 	return { ...summarize(parseFeed(xml), null), countsKnown: false };
+}
+
+/** API first for counts; the RSS feed if the API fails. */
+export async function fetchHashnode(): Promise<PlatformStats> {
+	try {
+		return await fetchHashnodeApi();
+	} catch (err) {
+		console.error("[community] hashnode api, using rss:", err instanceof Error ? err.message : err);
+		return fetchHashnodeFeed();
+	}
 }
