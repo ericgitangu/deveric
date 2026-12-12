@@ -109,6 +109,13 @@ export default async function BlogPostPage({ params }: Props) {
 			</header>
 			<article className="px-4 py-12 mx-auto prose prose-zinc prose-quoteless">
 				<Mdx code={post.body.code} />
+				<aside className="not-prose mt-12 border-t border-zinc-200 pt-6 text-sm text-zinc-600">
+					Talk about this post with other engineers in{" "}
+					<Link href="/community" className="font-medium text-zinc-900 underline">
+						Deveric Engineering on Discord
+					</Link>
+					.
+				</aside>
 			</article>
 		</div>
 	);

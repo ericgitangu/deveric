@@ -16,6 +16,7 @@ const internalLinks = [
 	{ name: "Journal", href: "/journal" },
 	{ name: "Certifications", href: "/certifications" },
 	{ name: "Contact", href: "/contact" },
+	{ name: "Community", href: "/community" },
 	{ name: "Fun", href: "/fun" },
 ];
 
