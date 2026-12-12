@@ -16,6 +16,7 @@ export const GO_TO: GoTo[] = [
 	{ label: "About", url: "/about", chord: "a", docId: "page:about" },
 	{ label: "Projects", url: "/projects", chord: "p", docId: "page:projects" },
 	{ label: "Blog", url: "/blog", chord: "b", docId: "page:blog" },
+	{ label: "Community", url: "/community", chord: "o", docId: "page:community" },
 	{ label: "Journal", url: "/journal", chord: "j", docId: "page:journal" },
 	{ label: "Contact", url: "/contact", chord: "c", docId: "page:contact" },
 	{ label: "Fun", url: "/fun", chord: "f", docId: "page:fun" },
