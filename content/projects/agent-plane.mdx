@@ -12,6 +12,10 @@ published: true
 
 Turning a high-level epic into actionable work means decomposition, estimation, ownership and review. Hand that to a single opaque model response and it is hard to trust or recover from: a half-finished generation, an invented owner, or a story-point value that does not exist in your scale lands straight in the tracker. AgentPlane treats model output as something to constrain and audit, not something to paste.
 
+Here is one run, step by step. Replay it, and accept a proposal at the end.
+
+<AgentPlanePipeline />
+
 ## Engineering approach
 
 - **Three workers, one supervisor, typed state.** A LangGraph `StateGraph` routes a decomposer, then an estimator, then an assigner. Each worker is a pure function from state to delta; the supervisor owns routing and the error path, so a worker can be swapped or tested in isolation without touching the graph.
