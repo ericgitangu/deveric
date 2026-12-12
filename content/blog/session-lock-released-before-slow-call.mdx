@@ -1,0 +1,50 @@
+---
+published: true
+title: "The lock was waiting on someone else's server: releasing a session lock before the slow call | Eric Gitangu"
+description: "Eric Gitangu on why holding a per-request session lock across an external call is the bug, and a rule for which work can safely move outside the lock."
+date: "2026-12-12"
+tags: ["Eric Gitangu", "architecture", "concurrency", "backend", "reliability"]
+---
+
+I'm Eric Gitangu. I work on backend and platform systems for a mobility/fintech platform. This one is about a per-request lock that was quietly waiting on servers we don't own. The change is built and tested on a release-candidate branch. It is not live in production yet.
+
+## The shape of the problem
+
+The admin backend does a sensible thing: it serializes each admin's overlapping requests behind a per-session lock. Two tabs, a double-click, a retry that fires while the first call is still in flight — the lock makes them take turns instead of trampling each other's state.
+
+Sensible, until you look at what some of those requests do while they hold it.
+
+A handful of admin actions make a slow outbound call in the middle of the handler: fetch a rate from an external FX provider, push a cashout to an external payout rail, ask a document-verification service to change a status, send a notification email. The lock was held for the whole handler — the wait on that call included. So the admin's own next request queued behind a round-trip to **someone else's server**. A slow dependency stalled unrelated admin work, and a lock with a lease can quietly expire mid-call, which is its own special kind of incident.
+
+"Don't hold a lock across the network" is folklore for a reason. The boring fix is to release it before the call. The part worth writing down is *when you're allowed to*.
+
+## The rule
+
+You can drop the lock before the slow call when **both** of these hold:
+
+1. **Nothing after the call writes the state the lock protects.** No "session write below." The lock exists to serialize writes to one admin's session state. If the only thing left after the call is a write to unrelated state, the lock is buying you nothing there.
+2. **The write after the call is an absolute set, not a check-then-act.** `x = v` is safe to race. `x = f(read x)` is not. If correctness depends on reading a value and then writing based on it, that read-modify-write has to stay inside the lock, because a second request can slip between the read and the write.
+
+When rule 2 can't hold — when the operation genuinely needs exactly-once — you don't reach for the lock to get it. You reach for a **unique claim**: a key the database will insert only once. The uniqueness guarantee, not the lock's duration, is what stops the double.
+
+## Four endpoints, three answers
+
+**FX rate refresh — release.** The handler fetches a rate and stores it. The write is an absolute value and nothing after it touches session state. The fetch is the slow part and has no business inside the lock. Release, then fetch, then write.
+
+**Document set-expiry — release.** Same shape: the external service call, then one absolute write, no check-then-act, no session write below. Out it goes.
+
+**Driver cashout to the payout rail — release, carefully.** This one moves money, so the instinct is to clutch the lock tighter. Wrong instinct. What prevents a double payout isn't the lock — it's two things done *before* the rail call: the one-time code is consumed and persisted first, so a retry can't reuse it, and a unique transaction key claims the operation, so a second submit collides on the insert instead of paying twice. With those in place, the lock adds nothing over the network wait, and holding it is pure downside. Release before the rail call; let uniqueness do the guarding.
+
+**Feedback status transition that sends an email — stay.** Here's the one that doesn't move. Changing a feedback item's status is a real check-then-act: read the current state, validate that the transition is legal, write the new state, append a row to an audit chain. That whole sequence has to be atomic against a racing request, so it stays under the lock. Only the *email* — the slow, external, side-effecting part — moves outside. And because an email that sends twice is a visible bug, the send is made exactly-once by a unique insert, not by the lock you just let go of.
+
+## The test that keeps it honest
+
+It's easy to "fix" this and quietly reintroduce a write under the released lock six months later. So the behaviour is pinned: a test asserts, per endpoint, that the lock is released before the external call and that nothing writes protected state after it. The test is the contract. The next person who adds a line after the call gets a red build and a reason, instead of a production incident and a bisect.
+
+## What I'd carry to the next codebase
+
+- A lock around a handler is a promise that the critical section is short. An external call is not short. Those two facts are in tension, and the external call always wins — so get it out of the section.
+- "Exactly once" is a property of a unique key, not of a lock. If you are using lock duration as your idempotency story, you have a race the day the lease is shorter than the call.
+- Absolute writes race safely; read-modify-write does not. That one sentence decides most of these.
+
+The lock is there to protect *your* state from *your* user's own concurrency. It was never meant to babysit a call to a server you don't control.
