@@ -55,6 +55,12 @@ export const Navigation: React.FC = () => {
 							Blog
 						</HapticLink>
 						<HapticLink
+							href="/community"
+							className="duration-200 text-zinc-400 hover:text-zinc-100 text-xs sm:text-sm"
+						>
+							Community
+						</HapticLink>
+						<HapticLink
 							href="/journal"
 							className="duration-200 text-zinc-400 hover:text-zinc-100 text-xs sm:text-sm"
 						>
