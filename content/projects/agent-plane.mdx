@@ -4,6 +4,8 @@ description: A LangGraph supervisor turns an epic into estimated, assigned sub-i
 date: "2026-05-11"
 url: "https://agent-plane.ericgitangu.com"
 repository: ericgitangu
+seoDescription: "AgentPlane: three LangGraph agents turn an epic into sized, assigned sub-issues, with forced structured output, roster checks and human approval."
+image: "/og/agentplane.png"
 featured: true
 published: true
 ---
@@ -24,17 +26,17 @@ Here is one run, step by step. Replay it, and accept a proposal at the end.
 - **Streamed progress.** `astream_events` emits per-worker results over SSE, so the board fills in as each stage completes instead of blocking on the whole run.
 - **An audit trail per run.** Each decomposition writes its input, proposals and duration to a run-history store, and agent-created issues carry an `agent_run_id` back to the run that produced them. The store degrades gracefully: if it is unreachable, history is unavailable and nothing else breaks.
 - **Human decision at the boundary.** Proposals enter as `proposed` and become real work only when a person accepts them. The model suggests; the person decides.
-- **Cost-aware by construction.** A per-workspace sliding-window rate limiter (atomic Lua, fail-open by design, because a cost guard should not take the service down) caps calls to the paid API, and the services deploy scale-to-zero, so there is no idle spend between runs.
+- **Cost-aware by construction.** Every model run is capped by a per-IP sliding window and a daily total. Both fail closed: a limiter fault returns an error, never a free run. The services deploy scale-to-zero, so there is no idle spend between runs.
 
 ## Honest limits
 
-Scope was deliberate, and the gaps are documented rather than hidden. Authentication is a demo stub and there is no RBAC. Checkpointing uses an in-process saver, so an interrupted run does not resume after a restart; a durable Postgres-backed saver was evaluated and dropped on a CockroachDB jsonb dialect mismatch. The rate limiter's Redis backing is optional and not wired in the current deployment, so it logs rather than enforcing a hard cap. These are design decisions with named trade-offs.
+Scope was deliberate, and the gaps are documented rather than hidden. Authentication is a demo stub and there is no RBAC. Checkpointing uses an in-process saver, so an interrupted run does not resume after a restart; a durable Postgres-backed saver was evaluated and dropped on a CockroachDB jsonb dialect mismatch. The run caps live in process memory, so they reset on a cold start and count per instance. These are design decisions with named trade-offs.
 
 ## Stack
 
 - Python, FastAPI, SQLAlchemy 2.0 async and Pydantic
 - LangGraph supervisor and langchain-anthropic (forced tool use)
-- Next.js 14 App Router, TypeScript and TanStack Query
-- CockroachDB (Postgres-wire relational), MongoDB for run history, optional Redis
+- Next.js 15 App Router, TypeScript and TanStack Query
+- CockroachDB (Postgres-wire relational) and MongoDB for an optional run history
 - Server-sent events, structured JSON logging and OpenTelemetry
 - Docker Compose for local; Vercel and GCP Cloud Run (scale-to-zero) in deployment

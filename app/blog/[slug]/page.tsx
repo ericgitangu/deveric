@@ -30,6 +30,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 		description: post.description,
 		path: `/blog/${post.slug}`,
 	});
+	// A post with its own share card (frontmatter `image`) uses it for
+	// og:image and twitter:image; others keep the site-wide card.
+	const image = post.image
+		? { url: post.image, width: 1200, height: 630, alt: post.title }
+		: undefined;
 	return {
 		...base,
 		keywords: post.tags,
@@ -40,7 +45,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 			publishedTime: post.date,
 			authors: ["Eric Gitangu"],
 			tags: post.tags,
+			...(image ? { images: [image] } : {}),
 		},
+		...(image
+			? { twitter: { ...(base.twitter ?? {}), images: [image.url] } }
+			: {}),
 	};
 }
 
