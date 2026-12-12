@@ -131,13 +131,21 @@ export function LiveStats({ initial }: { initial: CommunitySnapshot }) {
 			<Stat
 				icon={<MessageSquare aria-hidden="true" />}
 				label="Hashnode"
-				value={fmt(hashnode.data ? hashnode.data.reactions + hashnode.data.comments : null)}
+				value={fmt(
+					hashnode.data
+						? hashnode.data.countsKnown === false
+							? hashnode.data.posts
+							: hashnode.data.reactions + hashnode.data.comments
+						: null,
+				)}
 				detail={
 					hashnode.data
-						? `${fmt(hashnode.data.reactions)} reactions, ${fmt(hashnode.data.comments)} comments${
-								hashnode.data.followers != null ? `, ${fmt(hashnode.data.followers)} followers` : ""
-							}`
-						: "reactions and comments"
+						? hashnode.data.countsKnown === false
+							? `${hashnode.data.posts === 1 ? "post" : "posts"} on the Hashnode blog`
+							: `${fmt(hashnode.data.reactions)} reactions, ${fmt(hashnode.data.comments)} comments${
+									hashnode.data.followers != null ? `, ${fmt(hashnode.data.followers)} followers` : ""
+								}`
+						: "posts on the Hashnode blog"
 				}
 				badge={<StatusBadge status={hashnode.status} readAt={hashnode.readAt} />}
 			/>

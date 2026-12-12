@@ -42,6 +42,8 @@ export type PlatformStats = {
 	top: ExternalPost[];
 	/** Reactions and comments per site post, for copies canonical to this site. */
 	bySlug: Record<string, { reactions: number; comments: number }>;
+	/** False when the source lists posts but not their reactions and comments. */
+	countsKnown?: boolean;
 };
 
 export type Sourced<T> = {
