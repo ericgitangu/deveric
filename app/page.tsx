@@ -11,6 +11,7 @@ import { HapticLink } from "./components/HapticLink";
 import { GlowButton } from "./components/GlowButton";
 import { SearchTrigger } from "./components/search/SearchTrigger";
 import { useHapticSnackbar } from "@/context/HapticSnackbarContext";
+import { jsonLdScript, profilePageSchema } from "@/lib/structured-data";
 
 const navigation = [
   { name: "About", href: "/about" },
@@ -74,6 +75,13 @@ export default function Home() {
 
   return (
     <div className="relative bg-gradient-to-tl from-black via-zinc-600/20 to-black">
+      {/* The home page is the profile page; other routes carry their own
+          page type (AboutPage, BlogPosting, CollectionPage…). */}
+      <script
+        type="application/ld+json"
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: jsonLdScript([profilePageSchema()]) }}
+      />
       {/* Particles Background - fixed position */}
       <Particles
         className="fixed inset-0 -z-10"
