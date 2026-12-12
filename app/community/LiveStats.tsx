@@ -142,9 +142,9 @@ export function LiveStats({ initial }: { initial: CommunitySnapshot }) {
 					hashnode.data
 						? hashnode.data.countsKnown === false
 							? `${hashnode.data.posts === 1 ? "post" : "posts"} on the Hashnode blog`
-							: `${fmt(hashnode.data.reactions)} reactions, ${fmt(hashnode.data.comments)} comments${
-									hashnode.data.followers != null ? `, ${fmt(hashnode.data.followers)} followers` : ""
-								}`
+							: `${fmt(hashnode.data.reactions)} reactions, ${fmt(hashnode.data.comments)} comments on ${hashnode.data.posts} ${
+									hashnode.data.posts === 1 ? "post" : "posts"
+								}${hashnode.data.followers ? `, ${fmt(hashnode.data.followers)} followers` : ""}`
 						: "posts on the Hashnode blog"
 				}
 				badge={<StatusBadge status={hashnode.status} readAt={hashnode.readAt} />}
