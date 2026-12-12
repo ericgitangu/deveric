@@ -9,6 +9,21 @@ export type DiscordStats = {
 	online: number;
 };
 
+export type DiscordPost = {
+	channel: string;
+	text: string;
+	at: string;
+	url: string;
+};
+
+/** What the bot reads: the server owner's latest posts and messages per day. */
+export type DiscordActivity = {
+	latest: DiscordPost[];
+	perDay: { day: string; messages: number }[];
+	/** An invite the bot made because the permanent one stopped working. */
+	invite: string | null;
+};
+
 export type ExternalPost = {
 	title: string;
 	url: string;
@@ -38,6 +53,8 @@ export type Sourced<T> = {
 
 export type CommunitySnapshot = {
 	discord: Sourced<DiscordStats>;
+	/** Only when the bot is set up (DISCORD_BOT_TOKEN, DISCORD_GUILD_ID). */
+	activity: Sourced<DiscordActivity>;
 	devto: Sourced<PlatformStats>;
 	hashnode: Sourced<PlatformStats>;
 	/** Per-slug reaction and comment totals across DEV and Hashnode. */

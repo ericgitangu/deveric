@@ -13,14 +13,23 @@ import styles from "./community.module.css";
 const WritingChart = dynamic(() => import("./EngagementChart").then((m) => m.WritingChart), {
 	ssr: false,
 });
+const MessagesChart = dynamic(() => import("./EngagementChart").then((m) => m.MessagesChart), {
+	ssr: false,
+});
 const ServerChart = dynamic(() => import("./EngagementChart").then((m) => m.ServerChart), {
 	ssr: false,
 });
 
-type View = "writing" | "server";
+type View = "writing" | "server" | "messages";
 const RANGES = [7, 30, 90] as const;
 
-export function ChartSlot({ weeks }: { weeks: WeekRow[] }) {
+export function ChartSlot({
+	weeks,
+	perDay,
+}: {
+	weeks: WeekRow[];
+	perDay: { day: string; messages: number }[];
+}) {
 	const ref = useRef<HTMLDivElement>(null);
 	const [near, setNear] = useState(false);
 	const [view, setView] = useState<View>("writing");
@@ -71,8 +80,18 @@ export function ChartSlot({ weeks }: { weeks: WeekRow[] }) {
 						aria-pressed={view === "server"}
 						onClick={() => setView("server")}
 					>
-						Discord
+						Members
 					</Button>
+					{perDay.length ? (
+						<Button
+							size="sm"
+							variant={view === "messages" ? "default" : "outline"}
+							aria-pressed={view === "messages"}
+							onClick={() => setView("messages")}
+						>
+							Messages
+						</Button>
+					) : null}
 				</div>
 				{view === "server" ? (
 					<div className={styles.toggle} role="group" aria-label="Range">
@@ -93,11 +112,15 @@ export function ChartSlot({ weeks }: { weeks: WeekRow[] }) {
 			<p className={styles.chartNote}>
 				{view === "writing"
 					? "Reactions and comments on DEV and Hashnode, by the week each write-up went out."
-					: "Members and members online, read every hour."}
+					: view === "messages"
+						? "Messages per day across the server's channels."
+						: "Discord members and members online, read every hour."}
 			</p>
 			<div ref={ref} className={styles.chartArea}>
 				{!near ? null : view === "writing" ? (
 					<WritingChart weeks={weeks} />
+				) : view === "messages" ? (
+					<MessagesChart perDay={perDay} />
 				) : points === null ? null : points.length < 2 ? (
 					<p className={styles.chartEmpty}>
 						This chart fills in as hourly readings come in. Check back tomorrow.

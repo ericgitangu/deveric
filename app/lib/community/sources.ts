@@ -20,7 +20,11 @@ async function getJson(url: string, init?: RequestInit): Promise<unknown> {
 		cache: "no-store",
 		headers: { accept: "application/json", ...(init?.headers ?? {}) },
 	});
-	if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
+	if (!res.ok) {
+		throw Object.assign(new Error(`${new URL(url).host} answered ${res.status}`), {
+			status: res.status,
+		});
+	}
 	return res.json();
 }
 
@@ -56,10 +60,19 @@ function summarize(posts: ExternalPost[], followers: number | null): PlatformSta
 	};
 }
 
+/** Thrown when Discord says the permanent invite no longer exists. */
+export class InviteGoneError extends Error {}
+
 export async function fetchDiscord(): Promise<DiscordStats> {
-	const body = (await getJson(
-		`https://discord.com/api/v10/invites/${DISCORD_INVITE_CODE}?with_counts=true`,
-	)) as Record<string, unknown>;
+	let body: Record<string, unknown>;
+	try {
+		body = (await getJson(
+			`https://discord.com/api/v10/invites/${DISCORD_INVITE_CODE}?with_counts=true`,
+		)) as Record<string, unknown>;
+	} catch (err) {
+		if ((err as { status?: number }).status === 404) throw new InviteGoneError("invite gone");
+		throw err;
+	}
 	const members = body.approximate_member_count;
 	const online = body.approximate_presence_count;
 	if (typeof members !== "number" || typeof online !== "number") {

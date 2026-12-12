@@ -74,6 +74,7 @@ const rooms = [
 
 const OFFLINE: CommunitySnapshot = {
 	discord: { status: "unavailable", readAt: null, data: null },
+	activity: { status: "unavailable", readAt: null, data: null },
 	devto: { status: "unavailable", readAt: null, data: null },
 	hashnode: { status: "unavailable", readAt: null, data: null },
 	bySlug: {},
@@ -153,6 +154,9 @@ export default async function CommunityPage() {
 		elsewhere: snapshot.bySlug[post.slug] ?? null,
 	}));
 	const discussed = mostDiscussed(snapshot);
+	// The bot replaces the invite if Discord ever drops the permanent one.
+	const invite = snapshot.activity.data?.invite ?? DISCORD_INVITE;
+	const serverPosts = snapshot.activity.data?.latest ?? [];
 
 	return (
 		<div className={contact.page}>
@@ -184,7 +188,7 @@ export default async function CommunityPage() {
 					<RevealItem className={contact.primary}>
 						<a
 							className={contact.tile}
-							href={DISCORD_INVITE}
+							href={invite}
 							style={discordTile}
 							target="_blank"
 							rel="noopener noreferrer"
@@ -195,7 +199,7 @@ export default async function CommunityPage() {
 									Join {COMMUNITY_NAME} on Discord
 								</span>
 								<span className={contact.handle}>
-									{DISCORD_INVITE.replace("https://", "")}
+									{invite.replace("https://", "")}
 								</span>
 							</span>
 						</a>
@@ -213,8 +217,39 @@ export default async function CommunityPage() {
 					<h2 id="trend" className={styles.heading}>
 						Engagement over time
 					</h2>
-					<ChartSlot weeks={weeklyRows(snapshot.bySlug)} />
+					<ChartSlot
+						weeks={weeklyRows(snapshot.bySlug)}
+						perDay={snapshot.activity.data?.perDay ?? []}
+					/>
 				</section>
+
+				{serverPosts.length ? (
+					<section aria-labelledby="server" className={styles.section}>
+						<h2 id="server" className={styles.heading}>
+							New on the server
+						</h2>
+						<ul className={styles.posts}>
+							{serverPosts.map((post) => (
+								<li key={post.url}>
+									<a
+										href={post.url}
+										className={contact.tile}
+										style={discordTile}
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										<span className={contact.meta}>
+											<span className={contact.name}>{post.text}</span>
+											<span className={contact.handle}>
+												{post.channel} · {formatDate(post.at)}
+											</span>
+										</span>
+									</a>
+								</li>
+							))}
+						</ul>
+					</section>
+				) : null}
 
 				<section aria-labelledby="rooms" className={styles.section}>
 					<h2 id="rooms" className={styles.heading}>
@@ -225,7 +260,7 @@ export default async function CommunityPage() {
 							<RevealItem key={room.name}>
 								<a
 									className={`${contact.tile} ${styles.room}`}
-									href={DISCORD_INVITE}
+									href={invite}
 									style={discordTile}
 									target="_blank"
 									rel="noopener noreferrer"

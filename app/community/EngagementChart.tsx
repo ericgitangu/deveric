@@ -110,3 +110,25 @@ export function ServerChart({ points }: { points: SeriesPoint[] }) {
 		</ResponsiveContainer>
 	);
 }
+
+export function MessagesChart({ perDay }: { perDay: { day: string; messages: number }[] }) {
+	const data = perDay.map((d) => ({ ...d, label: day.format(new Date(`${d.day}T00:00:00Z`)) }));
+	return (
+		<ResponsiveContainer width="100%" height="100%">
+			<ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -18 }}>
+				<CartesianGrid stroke="var(--line)" vertical={false} />
+				<XAxis dataKey="label" {...axis} minTickGap={24} />
+				<YAxis {...axis} allowDecimals={false} />
+				<Tooltip content={<TipBox />} cursor={{ fill: "var(--surface-hover)" }} />
+				<Bar
+					dataKey="messages"
+					name="Messages"
+					fill="var(--accent)"
+					radius={[4, 4, 0, 0]}
+					maxBarSize={22}
+					isAnimationActive={false}
+				/>
+			</ComposedChart>
+		</ResponsiveContainer>
+	);
+}

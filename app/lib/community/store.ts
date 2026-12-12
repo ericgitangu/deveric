@@ -1,9 +1,11 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { redis, redisConfigured } from "../redis";
-import { fetchDevto, fetchDiscord, fetchHashnode } from "./sources";
+import { botConfigured, createInvite, fetchActivity, fetchGuildCounts } from "./discord-bot";
+import { InviteGoneError, fetchDevto, fetchDiscord, fetchHashnode } from "./sources";
 import {
 	type CommunitySnapshot,
+	type DiscordActivity,
 	type DiscordStats,
 	type PlatformStats,
 	REACTION_KINDS,
@@ -27,6 +29,8 @@ const K = {
 	refresh: "community:refresh-lock",
 	series: "community:series",
 	seriesLock: "community:series-lock",
+	invite: "community:invite",
+	inviteLock: "community:invite-lock",
 	reactions: (slug: string) => `community:react:${slug}`,
 	once: (h: string) => `community:react-once:${h}`,
 	burst: (h: string) => `community:react-burst:${h}`,
@@ -38,6 +42,7 @@ const SERIES_MAX_POINTS = 24 * 120; // about 120 days of hourly points
 
 type LastGood = {
 	discord?: { readAt: string; data: DiscordStats };
+	activity?: { readAt: string; data: DiscordActivity };
 	devto?: { readAt: string; data: PlatformStats };
 	hashnode?: { readAt: string; data: PlatformStats };
 };
@@ -88,18 +93,62 @@ function bySlug(...platforms: (PlatformStats | null)[]) {
 	return out;
 }
 
+const settled = <T>(p: Promise<T>) => Promise.allSettled([p]).then((r) => r[0]);
+const SKIPPED = <T>(): PromiseSettledResult<T> => ({ status: "rejected", reason: new Error("skipped") });
+
+/** The invite to show when the permanent one is gone: a saved one, or a new one. */
+async function replacementInvite(): Promise<string | null> {
+	const saved = await safe(() => redis.get<string>(K.invite));
+	if (typeof saved === "string" && saved.startsWith("https://discord.gg/")) return saved;
+	if (!botConfigured()) return null;
+	// One attempt an hour across all instances, so a bad token can't spam Discord.
+	const lock = await safe(() => redis.set(K.inviteLock, "1", { nx: true, ex: 3600 }));
+	if (redisConfigured() && !lock) return null;
+	try {
+		const url = await createInvite();
+		await safe(() => redis.set(K.invite, url));
+		return url;
+	} catch (err) {
+		console.error("[community] invite:", (err as Error).message);
+		return null;
+	}
+}
+
 async function build(): Promise<CommunitySnapshot> {
 	const now = new Date().toISOString();
-	const [discordR, devtoR, hashnodeR, lastRaw] = await Promise.all([
-		Promise.allSettled([fetchDiscord()]).then((r) => r[0]),
-		Promise.allSettled([fetchDevto()]).then((r) => r[0]),
-		Promise.allSettled([fetchHashnode()]).then((r) => r[0]),
+	const bot = botConfigured();
+	// Discord counts come from two places: the bot (when set up) and the
+	// public invite. Either one is enough.
+	const [botR, inviteR, devtoR, hashnodeR, lastRaw] = await Promise.all([
+		bot ? settled(fetchGuildCounts()) : Promise.resolve(SKIPPED<Awaited<ReturnType<typeof fetchGuildCounts>>>()),
+		settled(fetchDiscord()),
+		settled(fetchDevto()),
+		settled(fetchHashnode()),
 		safe(() => redis.get(K.last)),
 	]);
 	const last = parse<LastGood>(lastRaw) ?? {};
 
+	const discordR: PromiseSettledResult<DiscordStats> =
+		botR.status === "fulfilled"
+			? { status: "fulfilled", value: { members: botR.value.members, online: botR.value.online } }
+			: inviteR;
+
+	let activityR: PromiseSettledResult<DiscordActivity> = SKIPPED();
+	if (botR.status === "fulfilled") {
+		const inviteGone = inviteR.status === "rejected" && inviteR.reason instanceof InviteGoneError;
+		const [act, invite] = await Promise.all([
+			settled(fetchActivity(botR.value.ownerId)),
+			inviteGone ? replacementInvite() : Promise.resolve(null),
+		]);
+		activityR =
+			act.status === "fulfilled" ? { status: "fulfilled", value: { ...act.value, invite } } : act;
+	}
+
 	const snapshot: CommunitySnapshot = {
 		discord: pick(discordR, last.discord, now, "discord"),
+		activity: bot
+			? pick(activityR, last.activity, now, "discord bot")
+			: { status: "unavailable", readAt: null, data: null },
 		devto: pick(devtoR, last.devto, now, "devto"),
 		hashnode: pick(hashnodeR, last.hashnode, now, "hashnode"),
 		bySlug: {},
@@ -109,6 +158,7 @@ async function build(): Promise<CommunitySnapshot> {
 
 	const nextLast: LastGood = { ...last };
 	if (discordR.status === "fulfilled") nextLast.discord = { readAt: now, data: discordR.value };
+	if (activityR.status === "fulfilled") nextLast.activity = { readAt: now, data: activityR.value };
 	if (devtoR.status === "fulfilled") nextLast.devto = { readAt: now, data: devtoR.value };
 	if (hashnodeR.status === "fulfilled") nextLast.hashnode = { readAt: now, data: hashnodeR.value };
 
@@ -139,6 +189,7 @@ export async function getSnapshot(): Promise<CommunitySnapshot> {
 			const hashnode = asCached(last.hashnode);
 			return {
 				discord: asCached(last.discord),
+				activity: asCached(last.activity),
 				devto,
 				hashnode,
 				bySlug: bySlug(devto.data, hashnode.data),
