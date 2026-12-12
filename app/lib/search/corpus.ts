@@ -43,6 +43,13 @@ const STATIC_PAGES: Omit<SearchDoc, "id" | "type" | "sections" | "date" | "tags"
 		description: "Engineering journal: notes, lessons learned and work in progress.",
 	},
 	{
+		slug: "community",
+		url: "/community",
+		title: "Community",
+		description:
+			"Deveric Engineering, the Discord server for engineers: join link, live member, DEV and Hashnode numbers, engagement over time and reactions on every write-up.",
+	},
+	{
 		slug: "certifications",
 		url: "/certifications",
 		title: "Certifications",
