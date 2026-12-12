@@ -4,9 +4,12 @@ title: "The lock was waiting on someone else's server: releasing a session lock 
 description: "Eric Gitangu on why holding a per-request session lock across an external call is the bug, and a rule for which work can safely move outside the lock."
 date: "2026-12-12"
 tags: ["Eric Gitangu", "architecture", "concurrency", "backend", "reliability"]
+image: "/blog/session-lock/card.png"
 ---
 
 I'm Eric Gitangu. I work on backend and platform systems for a mobility/fintech platform. This one is about a per-request lock that was quietly waiting on servers we don't own. The change is built and tested on a release-candidate branch. It is not live in production yet.
+
+![The lock held across an external call versus released before it, with the rule for when to drop a session lock before a slow call](/blog/session-lock/card.png)
 
 ## The shape of the problem
 
