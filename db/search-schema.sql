@@ -1,4 +1,4 @@
--- Semantic + full-text search over published projects and posts.
+-- Semantic + full-text search over published projects, posts and fixed pages.
 -- Postgres (Neon) with pgvector. Idempotent: safe to re-run.
 --
 --   psql "$SEARCH_INGEST_DATABASE_URL" -f db/search-schema.sql
@@ -16,7 +16,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 CREATE TABLE IF NOT EXISTS search_chunks (
 	id         bigserial PRIMARY KEY,
 	hash       text NOT NULL UNIQUE,
-	type       text NOT NULL CHECK (type IN ('project', 'post')),
+	type       text NOT NULL CONSTRAINT search_chunks_type_check CHECK (type IN ('project', 'post', 'page')),
 	slug       text NOT NULL,
 	title      text NOT NULL,
 	url        text NOT NULL,
@@ -30,6 +30,12 @@ CREATE TABLE IF NOT EXISTS search_chunks (
 	) STORED,
 	created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Tables made before fixed pages were embedded allow only projects and posts.
+-- Widen that check in place (the inline CHECK above was auto-named
+-- search_chunks_type_check, so this replaces it whichever way it was made).
+ALTER TABLE search_chunks DROP CONSTRAINT IF EXISTS search_chunks_type_check;
+ALTER TABLE search_chunks ADD CONSTRAINT search_chunks_type_check CHECK (type IN ('project', 'post', 'page'));
 
 CREATE INDEX IF NOT EXISTS search_chunks_tsv_gin ON search_chunks USING gin (tsv);
 CREATE INDEX IF NOT EXISTS search_chunks_type_slug ON search_chunks (type, slug);

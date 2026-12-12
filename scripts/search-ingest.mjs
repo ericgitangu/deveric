@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Embeds published projects and posts into Postgres for /api/search.
+// Embeds published projects, posts and fixed pages into Postgres for /api/search.
 //
 // Reads the same /search-index.json the site serves, so semantic search
 // indexes exactly what lexical search does, and embeds with the same
@@ -55,7 +55,7 @@ const LOCAL_HINT =
 
 function parseIndex(payload) {
 	if (payload?.version !== 1 || !Array.isArray(payload.docs)) fail(`${source} is not a v1 search index`);
-	return payload.docs.filter((d) => d.type === "project" || d.type === "post");
+	return payload.docs.filter((d) => d.type === "project" || d.type === "post" || d.type === "page");
 }
 
 async function loadDocs() {
@@ -121,13 +121,29 @@ async function main() {
 	const docs = await loadDocs();
 	const chunks = docs.flatMap(chunk);
 	// Two identical chunks (e.g. a repeated boilerplate paragraph) share a hash.
-	const unique = [...new Map(chunks.map((c) => [c.hash, c])).values()];
+	let unique = [...new Map(chunks.map((c) => [c.hash, c])).values()];
 	process.stdout.write(`search-ingest: ${docs.length} documents → ${unique.length} chunks from ${source} (model ${MODEL_KEY})\n`);
 	if (dryRun) return;
 
 	const dbUrl = process.env.SEARCH_INGEST_DATABASE_URL?.trim();
 	if (!dbUrl) fail("SEARCH_INGEST_DATABASE_URL is not set");
 	const sql = neon(dbUrl);
+
+	// Fixed pages need the widened type check from db/search-schema.sql, which
+	// only the owner role can apply. Until it is applied, leave pages out
+	// rather than fail the whole ingest on the first page row.
+	const [check] = await sql`
+		SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
+		WHERE conrelid = 'search_chunks'::regclass AND contype = 'c' AND conname = 'search_chunks_type_check'
+	`;
+	if (!check?.def?.includes("'page'")) {
+		const before = unique.length;
+		unique = unique.filter((c) => c.type !== "page");
+		process.stdout.write(
+			`search-ingest: WARNING the table does not accept pages yet; skipped ${before - unique.length} page chunks. ` +
+				"Re-run db/search-schema.sql as the owner role to include them.\n",
+		);
+	}
 
 	const existing = new Set((await sql`SELECT hash FROM search_chunks`).map((r) => r.hash));
 	// Stale rows are deleted below, so a truncated index would empty search.
