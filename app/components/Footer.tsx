@@ -55,7 +55,11 @@ export function Footer() {
 								className={styles.social}
 								href={channel.href}
 								target="_blank"
-								rel="me noopener noreferrer"
+								rel={
+									channel.relMe === false
+										? "noopener noreferrer"
+										: "me noopener noreferrer"
+								}
 								title={channel.name}
 								style={
 									{
