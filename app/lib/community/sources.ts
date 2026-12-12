@@ -21,7 +21,9 @@ async function getJson(url: string, init?: RequestInit): Promise<unknown> {
 		headers: { accept: "application/json", ...(init?.headers ?? {}) },
 	});
 	if (!res.ok) {
-		throw Object.assign(new Error(`${new URL(url).host} answered ${res.status}`), {
+		// A short piece of the body goes into the server log to say why.
+		const hint = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 160);
+		throw Object.assign(new Error(`${new URL(url).host} answered ${res.status} ${hint}`.trim()), {
 			status: res.status,
 		});
 	}
@@ -98,35 +100,74 @@ export async function fetchDevto(): Promise<PlatformStats> {
 	return summarize(posts, null);
 }
 
-const HASHNODE_QUERY = `query Community($username: String!) {
-  user(username: $username) {
-    followersCount
-    posts(pageSize: 50, page: 1) {
-      nodes { title url canonicalUrl publishedAt reactionCount responseCount }
+const HASHNODE_HOST = "ericgitangu.hashnode.dev";
+const HASHNODE_PAGE = 20;
+const HASHNODE_MAX_PAGES = 5;
+
+// The publication's posts connection is cursor-paged (first/after). The
+// follower count lives on the user; GraphQL answers the two fields
+// independently, so a problem with one still returns the other.
+const HASHNODE_QUERY = `query Community($host: String!, $username: String!, $first: Int!, $after: String) {
+  publication(host: $host) {
+    posts(first: $first, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      edges { node { title url canonicalUrl publishedAt reactionCount responseCount } }
     }
   }
+  user(username: $username) { followersCount }
 }`;
 
-export async function fetchHashnode(): Promise<PlatformStats> {
-	const body = (await getJson("https://gql.hashnode.com", {
+type HashnodePage = {
+	data?: {
+		publication?: {
+			posts?: {
+				pageInfo?: { hasNextPage?: boolean; endCursor?: string | null };
+				edges?: { node?: Record<string, unknown> }[];
+			};
+		} | null;
+		user?: { followersCount?: unknown } | null;
+	};
+	errors?: { message?: string }[];
+};
+
+async function hashnodePage(after: string | null): Promise<HashnodePage> {
+	return (await getJson("https://gql.hashnode.com", {
 		method: "POST",
 		headers: { "content-type": "application/json" },
 		body: JSON.stringify({
 			query: HASHNODE_QUERY,
-			variables: { username: HASHNODE_USERNAME },
+			variables: { host: HASHNODE_HOST, username: HASHNODE_USERNAME, first: HASHNODE_PAGE, after },
 		}),
-	})) as { data?: { user?: Record<string, any> | null }; errors?: unknown[] };
-	if (body.errors?.length) throw new Error("Hashnode answered with errors");
-	const user = body.data?.user;
-	if (!user) throw new Error("Hashnode user not found");
-	const nodes: Record<string, unknown>[] = user.posts?.nodes ?? [];
-	const posts: ExternalPost[] = nodes.map((p) => ({
-		title: String(p.title ?? ""),
-		url: String(p.url ?? ""),
-		publishedAt: String(p.publishedAt ?? ""),
-		reactions: num(p.reactionCount),
-		comments: num(p.responseCount),
-		slug: slugFromCanonical(p.canonicalUrl),
-	}));
-	return summarize(posts, typeof user.followersCount === "number" ? user.followersCount : null);
+	})) as HashnodePage;
+}
+
+export async function fetchHashnode(): Promise<PlatformStats> {
+	const posts: ExternalPost[] = [];
+	let followers: number | null = null;
+	let after: string | null = null;
+	for (let i = 0; i < HASHNODE_MAX_PAGES; i++) {
+		const body = await hashnodePage(after);
+		const conn = body.data?.publication?.posts;
+		if (!conn) {
+			const why = body.errors?.map((e) => e.message).filter(Boolean).join("; ");
+			throw new Error(`Hashnode posts missing${why ? `: ${why}` : ""}`);
+		}
+		if (i === 0 && typeof body.data?.user?.followersCount === "number") {
+			followers = body.data.user.followersCount;
+		}
+		for (const edge of conn.edges ?? []) {
+			const p = edge.node ?? {};
+			posts.push({
+				title: String(p.title ?? ""),
+				url: String(p.url ?? ""),
+				publishedAt: String(p.publishedAt ?? ""),
+				reactions: num(p.reactionCount),
+				comments: num(p.responseCount),
+				slug: slugFromCanonical(p.canonicalUrl),
+			});
+		}
+		if (!conn.pageInfo?.hasNextPage || !conn.pageInfo.endCursor) break;
+		after = conn.pageInfo.endCursor;
+	}
+	return summarize(posts, followers);
 }
