@@ -8,7 +8,8 @@ import type { WeekRow } from "./EngagementChart";
 import styles from "./community.module.css";
 
 // Holds the chart's space from the first paint (no layout shift) and only
-// pulls in recharts once the slot is near the viewport.
+// pulls in recharts once the slot is actually on screen, after the browser
+// is idle, so the chart's script never runs during the first load.
 
 const WritingChart = dynamic(() => import("./EngagementChart").then((m) => m.WritingChart), {
 	ssr: false,
@@ -39,17 +40,23 @@ export function ChartSlot({
 	useEffect(() => {
 		const el = ref.current;
 		if (!el) return;
-		const io = new IntersectionObserver(
-			([entry]) => {
-				if (entry.isIntersecting) {
-					setNear(true);
-					io.disconnect();
-				}
-			},
-			{ rootMargin: "200px" },
-		);
+		let idle: number | undefined;
+		const io = new IntersectionObserver(([entry]) => {
+			if (!entry.isIntersecting) return;
+			io.disconnect();
+			const show = () => setNear(true);
+			idle =
+				typeof window.requestIdleCallback === "function"
+					? window.requestIdleCallback(show, { timeout: 1500 })
+					: window.setTimeout(show, 200);
+		});
 		io.observe(el);
-		return () => io.disconnect();
+		return () => {
+			io.disconnect();
+			if (idle === undefined) return;
+			if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idle);
+			else window.clearTimeout(idle);
+		};
 	}, []);
 
 	useEffect(() => {
