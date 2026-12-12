@@ -46,6 +46,14 @@ export function ogText(text: string): string {
 		.trim();
 }
 
+// Metadata for a slug that doesn't exist (the route 404s): no canonical, no
+// indexing, no inherited section title.
+export const NOT_FOUND_METADATA: Metadata = {
+	title: "Page not found",
+	alternates: { canonical: null },
+	robots: { index: false, follow: true },
+};
+
 // Per-route metadata. Every route MUST set its own canonical — a canonical on
 // the root layout is inherited by all children and tells Google every page is
 // a duplicate of "/". Relative paths resolve against metadataBase.

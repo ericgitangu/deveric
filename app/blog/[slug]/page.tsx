@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Mdx } from "@/components/mdx";
-import { pageMetadata } from "@/lib/seo";
+import { NOT_FOUND_METADATA, pageMetadata } from "@/lib/seo";
 import {
 	blogPostingSchema,
 	breadcrumbSchema,
@@ -22,8 +22,11 @@ export function generateStaticParams(): Params[] {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	const { slug } = await params;
 	const post = publishedPosts.find((p) => p.slug === slug);
+	// Unknown slug: the page 404s. Without this the 404 inherited the
+	// section layout's title and canonical, and the root's "index, follow"
+	// beside Next's own "noindex".
 	if (!post) {
-		return {};
+		return NOT_FOUND_METADATA;
 	}
 	const base = pageMetadata({
 		title: post.title,

@@ -6,7 +6,7 @@ import "./mdx.css";
 import { ReportView } from "./view";
 import { redis, redisConfigured } from "@/lib/redis";
 import type { Metadata } from "next";
-import { pageMetadata } from "@/lib/seo";
+import { NOT_FOUND_METADATA, pageMetadata } from "@/lib/seo";
 import {
 	breadcrumbSchema,
 	jsonLdScript,
@@ -40,8 +40,11 @@ export async function generateStaticParams(): Promise<Params[]> {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	const { slug } = await params;
 	const project = allProjects.find((p) => p.slug === slug);
+	// Unknown slug: the page 404s. Without this the 404 inherited the
+	// section layout's title and canonical, and the root's "index, follow"
+	// beside Next's own "noindex".
 	if (!project) {
-		return {};
+		return NOT_FOUND_METADATA;
 	}
 	const base = pageMetadata({
 		title: project.title,
