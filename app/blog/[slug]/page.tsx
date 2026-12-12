@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Mdx } from "@/components/mdx";
-import { pageMetadata } from "@/lib/seo";
+import { NOT_FOUND_METADATA, displayTitle, pageMetadata } from "@/lib/seo";
 import {
 	blogPostingSchema,
 	breadcrumbSchema,
@@ -22,8 +22,11 @@ export function generateStaticParams(): Params[] {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	const { slug } = await params;
 	const post = publishedPosts.find((p) => p.slug === slug);
+	// Unknown slug: the page 404s. Without this the 404 inherited the
+	// section layout's title and canonical, and the root's "index, follow"
+	// beside Next's own "noindex".
 	if (!post) {
-		return {};
+		return NOT_FOUND_METADATA;
 	}
 	const base = pageMetadata({
 		title: post.title,
@@ -68,7 +71,7 @@ export default async function BlogPostPage({ params }: Props) {
 					__html: jsonLdScript([
 						blogPostingSchema({
 							slug: post.slug,
-							title: post.title,
+							title: displayTitle(post.title),
 							description: post.description,
 							date: post.date,
 							tags: post.tags,
@@ -76,7 +79,7 @@ export default async function BlogPostPage({ params }: Props) {
 						breadcrumbSchema([
 							{ name: "Home", href: "/" },
 							{ name: "Blog", href: "/blog" },
-							{ name: post.title, href: `/blog/${post.slug}` },
+							{ name: displayTitle(post.title), href: `/blog/${post.slug}` },
 						]),
 					]),
 				}}
@@ -90,7 +93,7 @@ export default async function BlogPostPage({ params }: Props) {
 						&larr; Blog
 					</Link>
 					<h1 className="mt-6 text-4xl font-bold tracking-tight text-white sm:text-5xl font-display">
-						{post.title}
+						{displayTitle(post.title)}
 					</h1>
 					<p className="mt-6 text-lg leading-8 text-zinc-300">
 						{post.description}

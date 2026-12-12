@@ -76,8 +76,10 @@ export function profilePageSchema() {
   return {
     "@context": "https://schema.org",
     "@type": "ProfilePage",
-    dateCreated: "2023-01-01",
-    dateModified: new Date().toISOString().split("T")[0],
+    // Google's ProfilePage check wants full ISO 8601 datetimes here; a bare
+    // date is flagged "Invalid datetime value".
+    dateCreated: "2023-01-01T00:00:00Z",
+    dateModified: new Date().toISOString(),
     mainEntity: PERSON,
   };
 }

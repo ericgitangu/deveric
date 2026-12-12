@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import { Navigation } from "../components/nav";
-import { pageMetadata } from "../lib/seo";
+import { displayTitle, pageMetadata } from "../lib/seo";
 import {
 	breadcrumbSchema,
 	communityPageSchema,
@@ -11,6 +12,7 @@ import { COMMUNITY_NAME, DISCORD_INVITE } from "../data/community";
 import { formatDate, publishedPosts } from "../blog/posts";
 import contact from "../contact/contact.module.css";
 import styles from "./community.module.css";
+import { RevealItem, RevealList } from "./Reveal";
 
 const DESCRIPTION =
 	"Join Deveric Engineering, Eric Gitangu's Discord server for software engineers: project case studies, every engineering write-up from the blog, and the conversations around them.";
@@ -35,6 +37,13 @@ export const metadata: Metadata = {
 	openGraph: { ...base.openGraph, images: [ogImage] },
 	twitter: { ...(base.twitter ?? {}), images: [ogImage.url] },
 };
+
+// Contact-board tile variables: the brand color for the signal bar and hover,
+// and the mask for the logo. CSS custom properties aren't in CSSProperties.
+const discordTile = {
+	"--brand": "#5865f2",
+	"--logo": "url(/logos/brands/discord.svg)",
+} as CSSProperties;
 
 const rooms = [
 	{
@@ -77,50 +86,77 @@ export default function CommunityPage() {
 						systems boring in production. I share projects as they ship and
 						every write-up from this blog, and you can ask about any of it.
 					</p>
-					<a
-						className={styles.join}
-						href={DISCORD_INVITE}
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						<span className={styles.joinLogo} aria-hidden="true" />
-						Join {COMMUNITY_NAME} on Discord
-					</a>
 				</header>
+
+				<RevealList className={contact.grid}>
+					<RevealItem className={contact.primary}>
+						<a
+							className={contact.tile}
+							href={DISCORD_INVITE}
+							style={discordTile}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							<span className={contact.logo} aria-hidden="true" />
+							<span className={contact.meta}>
+								<span className={contact.name}>
+									Join {COMMUNITY_NAME} on Discord
+								</span>
+								<span className={contact.handle}>
+									{DISCORD_INVITE.replace("https://", "")}
+								</span>
+							</span>
+						</a>
+					</RevealItem>
+				</RevealList>
 
 				<section aria-labelledby="rooms" className={styles.section}>
 					<h2 id="rooms" className={styles.heading}>
 						What's inside
 					</h2>
-					<ul className={styles.rooms}>
+					<RevealList className={contact.grid}>
 						{rooms.map((room) => (
-							<li key={room.name} className={styles.room}>
-								<span className={styles.roomName}>{room.name}</span>
-								<p className={styles.roomText}>{room.text}</p>
-							</li>
+							<RevealItem key={room.name}>
+								<a
+									className={`${contact.tile} ${styles.room}`}
+									href={DISCORD_INVITE}
+									style={discordTile}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									<span className={contact.meta}>
+										<span className={`${contact.handle} ${styles.roomName}`}>
+											{room.name}
+										</span>
+										<span className={styles.roomText}>{room.text}</span>
+									</span>
+								</a>
+							</RevealItem>
 						))}
-					</ul>
+					</RevealList>
 				</section>
 
 				<section aria-labelledby="latest" className={styles.section}>
 					<h2 id="latest" className={styles.heading}>
 						Latest in #blogs
 					</h2>
-					<ul className={styles.posts}>
+					<RevealList className={styles.posts}>
 						{latest.map((post) => (
-							<li key={post.slug}>
-								<Link href={`/blog/${post.slug}`} className={styles.post}>
-									<span className={styles.postTitle}>{post.title}</span>
-									<time
-										className={styles.postDate}
-										dateTime={new Date(post.date).toISOString()}
-									>
-										{formatDate(post.date)}
-									</time>
+							<RevealItem key={post.slug}>
+								<Link href={`/blog/${post.slug}`} className={contact.tile}>
+									<span className={contact.meta}>
+										<span className={contact.name}>{displayTitle(post.title)}</span>
+										<time
+											className={contact.handle}
+											dateTime={new Date(post.date).toISOString()}
+										>
+											{formatDate(post.date)}
+										</time>
+									</span>
 								</Link>
-							</li>
+							</RevealItem>
 						))}
-					</ul>
+					</RevealList>
 					<Link href="/blog" className={styles.more}>
 						All {publishedPosts.length} write-ups &rarr;
 					</Link>
