@@ -29,7 +29,7 @@ export const Navigation: React.FC = () => {
 				}`}
 			>
 				<div className="container flex flex-row-reverse items-center justify-between p-2 top-0 mx-auto">
-					<div className="flex justify-between gap-1.5 sm:gap-2">
+					<div className="flex min-w-0 justify-between gap-1.5 sm:gap-2 overflow-x-auto whitespace-nowrap pr-4 sm:pr-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:[mask-image:none]">
 						<HapticLink
 							href="/certifications"
 							className="duration-200 text-zinc-400 hover:text-zinc-100 text-xs sm:text-sm"
@@ -55,6 +55,12 @@ export const Navigation: React.FC = () => {
 							Blog
 						</HapticLink>
 						<HapticLink
+							href="/community"
+							className="duration-200 text-zinc-400 hover:text-zinc-100 text-xs sm:text-sm"
+						>
+							Community
+						</HapticLink>
+						<HapticLink
 							href="/journal"
 							className="duration-200 text-zinc-400 hover:text-zinc-100 text-xs sm:text-sm"
 						>
@@ -68,7 +74,7 @@ export const Navigation: React.FC = () => {
 						</HapticLink>
 					</div>
 
-					<div className="flex items-center gap-2 sm:gap-3">
+					<div className="flex shrink-0 items-center gap-2 sm:gap-3">
 						<HapticLink
 							href="/"
 							className="duration-200 text-zinc-300 hover:text-zinc-100 text-sm"
