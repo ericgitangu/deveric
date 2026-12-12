@@ -14,7 +14,6 @@ import Script from "next/script";
 import {
 	personSchema,
 	websiteSchema,
-	profilePageSchema,
 	jsonLdScript,
 } from "./lib/structured-data";
 import { SITE_NAME, SITE_URL, TWITTER_HANDLE } from "./lib/seo";
@@ -127,16 +126,15 @@ export default function RootLayout({
 				<meta name="apple-mobile-web-app-capable" content="yes" />
 				<meta name="mobile-web-app-capable" content="yes" />
 				<link rel="apple-touch-icon" href="/favicon.png" />
-				{/* JSON-LD: Person + WebSite + ProfilePage so Google emits the
-				    knowledge-panel-style person card + sitelinks search box for
-				    "Eric Gitangu" queries. */}
+				{/* JSON-LD: Person + WebSite on every page. ProfilePage lives on
+				    the home page only (app/page.tsx): in this layout it marked
+				    every post and page as a profile page too. */}
 				<script
 					type="application/ld+json"
 					dangerouslySetInnerHTML={{
 						__html: jsonLdScript([
 							personSchema(),
 							websiteSchema(),
-							profilePageSchema(),
 						]),
 					}}
 				/>
