@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import { Navigation } from "../components/nav";
-import { pageMetadata } from "../lib/seo";
+import { displayTitle, pageMetadata } from "../lib/seo";
 import {
 	breadcrumbSchema,
 	communityPageSchema,
@@ -44,12 +44,6 @@ const discordTile = {
 	"--brand": "#5865f2",
 	"--logo": "url(/logos/brands/discord.svg)",
 } as CSSProperties;
-
-// Post titles carry the site name for search results ("… | Eric Gitangu");
-// inside the site that suffix is noise.
-function shortTitle(title: string): string {
-	return title.replace(/\s*[|·]\s*Eric Gitangu$/, "");
-}
 
 const rooms = [
 	{
@@ -151,7 +145,7 @@ export default function CommunityPage() {
 							<RevealItem key={post.slug}>
 								<Link href={`/blog/${post.slug}`} className={contact.tile}>
 									<span className={contact.meta}>
-										<span className={contact.name}>{shortTitle(post.title)}</span>
+										<span className={contact.name}>{displayTitle(post.title)}</span>
 										<time
 											className={contact.handle}
 											dateTime={new Date(post.date).toISOString()}

@@ -11,6 +11,7 @@ import {
 	breadcrumbSchema,
 	jsonLdScript,
 } from "@/lib/structured-data";
+import { displayTitle } from "@/lib/seo";
 import { formatDate, postPageCount, publishedPosts } from "./posts";
 
 // The blog index, one page at a time (newest first). The list sits inside
@@ -27,7 +28,7 @@ export function BlogListing({ page }: { page: number }) {
 						blogListSchema(
 							publishedPosts.map((p) => ({
 								slug: p.slug,
-								title: p.title,
+								title: displayTitle(p.title),
 								description: p.description,
 							})),
 						),
@@ -80,7 +81,7 @@ export function BlogListing({ page }: { page: number }) {
 													{formatDate(post.date)}
 												</time>
 												<h2 className="mt-2 text-xl font-medium duration-150 text-zinc-200 group-hover:text-white font-display">
-													{post.title}
+													{displayTitle(post.title)}
 												</h2>
 												<p className="mt-2 text-sm duration-150 text-zinc-400 group-hover:text-zinc-200">
 													{post.description}

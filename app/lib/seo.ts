@@ -48,6 +48,13 @@ export function ogText(text: string): string {
 
 // Metadata for a slug that doesn't exist (the route 404s): no canonical, no
 // indexing, no inherited section title.
+// Post titles carry the site name for search results ("… | Eric Gitangu").
+// On the site itself (headings, listings, breadcrumbs, schema headline) that
+// suffix is noise, so strip it there and keep it in the <title> tag only.
+export function displayTitle(title: string): string {
+	return title.replace(/\s*[|·]\s*Eric Gitangu$/, "");
+}
+
 export const NOT_FOUND_METADATA: Metadata = {
 	title: "Page not found",
 	alternates: { canonical: null },
