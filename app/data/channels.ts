@@ -1,3 +1,5 @@
+import { DISCORD_INVITE } from "./community";
+
 // Single source of truth for Eric's public channels / social profiles.
 // Consumed by the Contact page (app/contact/ContactChannels.tsx) and the
 // global site Footer (app/components/Footer.tsx). Keeping one list means the
@@ -91,7 +93,7 @@ export const channels: Channel[] = [
 		brand: "discord",
 		name: "Discord",
 		handle: "Deveric Engineering server",
-		href: "https://discord.gg/dEHBw9dVP5",
+		href: DISCORD_INVITE,
 		brandColor: "#5865f2",
 		footer: true,
 		relMe: false,
