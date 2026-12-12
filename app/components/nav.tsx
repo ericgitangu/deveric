@@ -29,7 +29,7 @@ export const Navigation: React.FC = () => {
 				}`}
 			>
 				<div className="container flex flex-row-reverse items-center justify-between p-2 top-0 mx-auto">
-					<div className="flex min-w-0 justify-between gap-1.5 sm:gap-2 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+					<div className="flex min-w-0 justify-between gap-1.5 sm:gap-2 overflow-x-auto whitespace-nowrap pr-4 sm:pr-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:[mask-image:none]">
 						<HapticLink
 							href="/certifications"
 							className="duration-200 text-zinc-400 hover:text-zinc-100 text-xs sm:text-sm"
