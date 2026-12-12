@@ -1,6 +1,6 @@
 ---
 title: developer.ericgitangu.com
-description: Personal portfolio on Next.js 15 with Contentlayer MDX, site-wide ⌘K search (in-browser keyword plus semantic via Neon pgvector and a self-hosted embedding model), Upstash Redis view counts and Snake leaderboard, a vCard business card, and a PWA.
+description: Personal portfolio on Next.js 15 with a live community page (Discord, DEV and Hashnode numbers on a static page), site-wide ⌘K search (in-browser keyword plus semantic via Neon pgvector and a self-hosted embedding model), Contentlayer MDX, Upstash Redis, a vCard business card and a PWA.
 repository: ericgitangu/deveric
 url: https://developer.ericgitangu.com/
 date: 2023-05-11
@@ -9,7 +9,9 @@ published: true
 
 # What it is
 
-My portfolio, built on Next.js 15. Content is typed MDX, Redis backs the counters and the Snake leaderboard, and everything is searchable: press ⌘K (or Ctrl K, or `/`) on any page, or use the search box on the home page.
+My portfolio, built on Next.js 15. Content is typed MDX, Redis backs the counters, the reactions and the Snake leaderboard, and everything is searchable: press ⌘K (or Ctrl K, or `/`) on any page, or use the search box on the home page.
+
+The newest part is [/community](/community): a page for my Discord server, Deveric Engineering, that shows live numbers from Discord, DEV and Hashnode while staying a static, cached page. How that works is below, and the full write-up is on the blog: [Live numbers on a static page](/blog/live-numbers-on-a-static-page-community).
 
 **Live:** [developer.ericgitangu.com](https://developer.ericgitangu.com)  
 **Source:** [github.com/ericgitangu/deveric](https://github.com/ericgitangu/deveric)
@@ -49,6 +51,45 @@ What I deliberately left out:
 
 The card and particle changes shipped on 4 December, inside this window, so these scores already reflect them.
 
+# Community: live numbers on a static page
+
+<Figure
+  src="/blog/community/live.webp"
+  alt="The /community page on 12 December 2026: a Join Deveric Engineering on Discord tile, then four live cards for Discord members, members online, DEV engagement and Hashnode engagement, each marked live"
+  width={985}
+  height={755}
+  caption="/community on 12 December 2026. Every card says whether its number is live or from the last good read."
+/>
+
+[/community](/community) is the home page for Deveric Engineering, my Discord server with `#projects`, `#blogs` (every write-up, backfilled) and `#general`. It shows how the server and the write-ups are doing, without turning into a slow, per-request page.
+
+- **Three sources, read in parallel.** Discord's invite endpoint gives member and online counts with no token. DEV's public articles API gives reactions and comments for every post. Hashnode comes from its GraphQL API (Pro plan), with the public RSS feed as a fallback. Each call has a 4 second timeout and is read with `Promise.allSettled`, so one slow site can't hold up the others.
+- **A Redis store in front.** The combined snapshot is cached in Upstash Redis for 2 minutes, so a burst of visitors costs one read of each source. Redis also keeps the last good read of each source. If DEV is down, its card shows the last numbers with how old they are, not an error. If Redis itself is down, the page reads the sources directly.
+- **Static HTML, refreshed in the background.** The page is ISR with `revalidate = 300` and the snapshot is wrapped in `unstable_cache`, so visitors get cached HTML from the edge with the numbers already in it: no spinner and no layout shift. A small client component then refreshes the four cards from `/api/community/stats` every 60 seconds, only while the tab is visible.
+- **A chart that loads when you reach it.** The engagement chart is Recharts behind `next/dynamic`, mounted by an `IntersectionObserver` when it scrolls into view, so its JavaScript never touches first paint. It plots reactions and comments by the week each write-up went out, and a second tab plots the server's activity from an hourly series in a Redis sorted set.
+- **Reactions with no sign-in.** Every write-up in the paginated list takes three reactions: hot fix, useful and learned something. A visitor gets one of each per post per day, the API caps bursts at 30 a minute, and only real post slugs and the three kinds are accepted. The only thing kept per visitor is a salted one-way hash of their address and the day, and it expires after 24 hours.
+- **Webhooks where they exist.** A Hashnode webhook, signed with HMAC-SHA256 and checked in constant time, drops the snapshot and rebuilds the page the moment a post changes. Polling stays the main path, so a missed delivery only means a few minutes' delay.
+- **A Discord bot for what the invite can't show.** With the bot in the server, the page also lists the newest posts from `#projects` and `#blogs` and plots messages per day. If Discord ever drops the permanent invite, the bot creates a new one and the page swaps it in.
+
+The page kept the site's scores: mobile PageSpeed read 100 on the day it shipped. It's in the top navigation, the footer, the sitemap and site search, and `G` then `O` opens it from any page.
+
+<FigureRow>
+  <Figure
+    src="/blog/community/chart.webp"
+    alt="The Engagement over time chart: weekly bars of reactions and comments on DEV and Hashnode with a rising line of write-ups published, from late August to early December 2026"
+    width={985}
+    height={390}
+    caption="Engagement by the week each write-up went out"
+  />
+  <Figure
+    src="/blog/community/reactions.webp"
+    alt="The Latest in #blogs list: five recent write-ups, each with three reaction buttons for hot fix, useful and learned something, and pagination showing page 1 of 7"
+    width={985}
+    height={530}
+    caption="Reactions on every write-up, no account needed"
+  />
+</FigureRow>
+
 # Projects: Contentlayer + Redis view counting
 
 Projects are MDX files that Contentlayer compiles at build time into typed `Project` objects. There is no CMS and no database read for content. Each project page calls `/api/incr` on load, which runs an atomic `INCR` in Upstash Redis, so counts are live without polling. The grid is statically generated; only the counter fetch is dynamic.
@@ -86,18 +127,35 @@ Canvas rendering on a 20px grid. The canvas is 300px on mobile, 350px on tablet 
 
 # SEO and structured data
 
-JSON-LD is generated per page type (`Person`, `WebSite`, `ProfilePage`, `BreadcrumbList`, `ItemList`, `BlogPosting`, `AboutPage`) and injected as `<script type="application/ld+json">`, with no third-party SEO library. Open Graph and Twitter tags are set per page through Next.js 15 metadata, and every route sets its own canonical. Share cards are generated `opengraph-image` routes. The sitemap is rendered per request so its URLs match the serving host. Other hosts (such as `*.vercel.app` aliases) send `X-Robots-Tag: noindex`.
+JSON-LD is generated per page type (`Person`, `WebSite`, `ProfilePage`, `BreadcrumbList`, `ItemList`, `BlogPosting`, `AboutPage`) and injected as `<script type="application/ld+json">`, with no third-party SEO library. Open Graph and Twitter tags are set per page through Next.js 15 metadata, and every route sets its own canonical. Share cards are generated `opengraph-image` routes. The sitemap is rendered per request so its URLs match the serving host. Other hosts (such as `*.vercel.app` aliases) send `X-Robots-Tag: noindex`. `/privacy` and `/terms` say plainly what the site and the Discord bot store, and for how long.
 
 # Search: instant keyword results, then results by meaning
 
-One corpus feeds every search. `app/lib/search/corpus.ts` turns published projects, posts and the fixed pages into documents split by heading and serves them as a static `/search-index.json`. Each heading keeps the anchor id of the rendered page, using `github-slugger` at the version `rehype-slug` uses. All 459 anchors were checked against the live HTML.
+One corpus feeds every search. `app/lib/search/corpus.ts` turns published projects, posts and the fixed pages (Community included) into documents split by heading and serves them as a static `/search-index.json`. Each heading keeps the anchor id of the rendered page, using `github-slugger` at the version `rehype-slug` uses. All 459 anchors were checked against the live HTML.
 
 - **Keyword, in the browser.** The index loads on first focus of any search box. MiniSearch answers every keystroke in memory, with prefix and typo-tolerant matching. Title outweighs tags, description, headings and body. English stopwords are ignored, and only whole words are highlighted.
-- **Semantic, on the server.** `GET /api/search` embeds the query with `bge-small-en-v1.5` (MIT, quantized ONNX at a pinned revision, every file SHA-256 checked). It runs on `onnxruntime-web` WASM with Tokenizers.js, so there is no paid API and visitor queries never leave the site's own function. Neon Postgres then ranks chunks by full-text rank and pgvector cosine distance, fused with reciprocal rank fusion. "How do you stop a payment from being charged twice" finds the post about fencing a stalled charge although the words differ. Off-topic queries return nothing.
+- **Semantic, on the server.** `GET /api/search` embeds the query with `bge-small-en-v1.5` (MIT, quantized ONNX at a pinned revision, every file SHA-256 checked). It runs on `onnxruntime-web` WASM with Tokenizers.js, so there is no paid API and visitor queries never leave the site's own function. Neon Postgres then ranks chunks by full-text rank and pgvector cosine distance, fused with reciprocal rank fusion. Fixed pages such as Community are embedded too, so they can come up by meaning as well as by keyword. "How do you stop a payment from being charged twice" finds the post about fencing a stalled charge although the words differ. Off-topic queries return nothing.
 - **Failure handling.** Any failure (no database configured, rate limited, timeout) leaves the keyword results in place. Redis, used for the rate limit and query cache, is capped at 250 ms per call so it cannot stall a search.
 - **Ingest.** Postgres runs in the same region as the site's functions and is reached through a read-only role. A GitHub Action ingests after each production deploy, with the Vercel build as a fallback, through a second role limited to that table; only changed chunks are re-embedded, and a failed ingest never fails the deploy.
 
-The ⌘K palette has a preview pane showing the selected result's sections. → moves into them and Enter opens that exact heading. Results group into Pages, Projects and Blog posts, ordered by best match, and Tab switches scope. `G` then a letter jumps to a page, and `?` lists the shortcuts. `/projects` and `/blog` each have their own search box covering every page of the list, with shareable `?q=` links. The server-rendered list stays in the HTML for crawlers.
+The ⌘K palette has a preview pane showing the selected result's sections. → moves into them and Enter opens that exact heading. Results group into Pages, Projects and Blog posts, ordered by best match, and Tab switches scope. `G` then a letter jumps to a page (`G` then `O` for Community), and `?` lists the shortcuts. `/projects` and `/blog` each have their own search box covering every page of the list, with shareable `?q=` links. The server-rendered list stays in the HTML for crawlers.
+
+<FigureRow>
+  <Figure
+    src="/blog/community/search.webp"
+    alt="The search palette answering the question how do I stop a payment being charged twice: four blog posts and two projects, with the top post's sections in a preview pane"
+    width={905}
+    height={650}
+    caption="A question, not keywords"
+  />
+  <Figure
+    src="/blog/community/palette.webp"
+    alt="The empty search palette listing Go to shortcuts: G then H for Home, G then A for About, G then O for Community and more"
+    width={905}
+    height={650}
+    caption="G then a letter, from any page"
+  />
+</FigureRow>
 
 # Analytics
 
@@ -105,4 +163,4 @@ Vercel Web Analytics counts pageviews and Speed Insights collects Core Web Vital
 
 # Stack
 
-Next.js 15 App Router · TypeScript · Tailwind CSS · Contentlayer · Upstash Redis · Neon Postgres + pgvector · MiniSearch · onnxruntime-web + Tokenizers.js (bge-small-en-v1.5) · Framer Motion · qrcode.react · react-swipeable · sharp · @vercel/analytics + @vercel/speed-insights · Vercel
+Next.js 15 App Router · TypeScript · Tailwind CSS · Contentlayer · Upstash Redis · Neon Postgres + pgvector · MiniSearch · onnxruntime-web + Tokenizers.js (bge-small-en-v1.5) · Recharts · shadcn/ui + lucide-react · Discord, DEV and Hashnode APIs · Framer Motion · qrcode.react · react-swipeable · sharp · @vercel/analytics + @vercel/speed-insights · Vercel
