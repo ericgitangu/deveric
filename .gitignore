@@ -51,3 +51,6 @@ next-env.d.ts
 /tools/
 /content/.standup-drafts/
 /_to_delete/
+
+# Private: names employer + internal commit SHAs — never publish
+/content/.standup-ledger.md
