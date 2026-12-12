@@ -1,0 +1,74 @@
+---
+published: true
+title: "Live numbers on a static page: wiring Discord, DEV and Hashnode into my portfolio | Eric Gitangu"
+description: "Eric Gitangu on the /community page: live Discord, DEV and Hashnode numbers on cached ISR HTML, per-source fallbacks in Redis, reactions with no sign-in, and search that understands questions."
+date: "2026-12-12"
+tags: ["Eric Gitangu", "nextjs", "redis", "isr", "webhooks", "discord", "semantic search", "web performance"]
+image: "/og/community-live.png"
+---
+
+I'm Eric Gitangu. This week my portfolio got a new page, [/community](/community), for my Discord server, Deveric Engineering. It shows how the server and my write-ups are doing, with numbers that are live from Discord, DEV and Hashnode.
+
+The catch I set myself: the page had to stay as fast as the rest of the site. Live data usually means a page that renders on every request, waits on three other websites, and falls over when one of them does. I wanted none of that.
+
+![The /community page: a join tile for Deveric Engineering on Discord and four live cards for members, members online, DEV and Hashnode](/blog/community/live.webp)
+
+## The short version, for everyone
+
+- **Join the server** from the big tile at the top. `#projects` gets case studies as they ship, `#blogs` has every write-up from this blog (this one is number 33), and `#general` is for questions and the occasional off-by-one joke.
+- **The four cards are live.** Each one says so with a small badge. If a site is having a bad day, the card shows its last good numbers and how old they are, instead of an error.
+- **React to any write-up**, no account needed: hot fix, useful, or learned something. It takes one tap, and it tells me which posts to write more of.
+- **Ask the search a question.** Press ⌘K (Ctrl K on Windows, or `/`) on any page and type what you want to know in plain words.
+
+On the day it shipped, the cards read 133 for DEV (17 reactions and 116 comments across 32 posts). Small numbers, honestly counted. That's the point of a live page: it can only go up from here.
+
+## How it stays live and stays fast, for engineers
+
+![How /community stays live: Discord, DEV and Hashnode feed a Redis store, which feeds a static page rebuilt every 5 minutes, which a browser refreshes every 60 seconds; reactions write to Redis and a signed Hashnode webhook rebuilds the page at once](/blog/community/how-it-stays-live.png)
+
+The design is four layers, each one allowed to fail without taking the page down.
+
+1. **Sources, read in parallel.** Discord's invite endpoint gives member and online counts with no token. DEV's public articles API gives reactions and comments for every post. Hashnode comes from its GraphQL API, with the public RSS feed as a fallback. Every call has a 4 second timeout and goes through `Promise.allSettled`, so a slow site costs its own card and nothing else.
+2. **A Redis store.** The combined snapshot lives in Upstash Redis for 2 minutes, so a burst of visitors costs one read of each source, not one per visitor. Redis also keeps the last good read of each source. That's what the "stale" badge shows when DEV or Hashnode is down. If Redis itself is down, the page reads the sources directly. Every Redis call is wrapped, so a cache outage is a slower page, not a broken one.
+3. **Static HTML.** The page is ISR with `revalidate = 300`, and the snapshot read is wrapped in `unstable_cache`. Visitors get cached HTML from the edge with the numbers already in it, so there's no spinner and no layout shift waiting for data.
+4. **The browser.** A small client component refreshes the four cards from `/api/community/stats` every 60 seconds, and only while the tab is visible. A background tab costs nothing.
+
+The engagement chart is Recharts, loaded with `next/dynamic` and mounted by an `IntersectionObserver` when it scrolls into view. Its JavaScript never touches first paint. Mobile PageSpeed read 100 on the day the page shipped, the same as the rest of the site.
+
+![The engagement chart: weekly reactions and comments on DEV and Hashnode, with a line of write-ups published since late August](/blog/community/chart.webp)
+
+### Webhooks where they exist, polling everywhere
+
+Polling every few minutes is the main path. Where a site offers a webhook, it makes a change show sooner. Hashnode signs each delivery with HMAC-SHA256 over a timestamp and the payload. The route checks the signature in constant time, rejects anything older than 5 minutes, then drops the cached snapshot and calls `revalidatePath("/community")`.
+
+The order matters: webhook for speed, polling for truth. A missed webhook means a few minutes' delay. A webhook-only design means a missed delivery is wrong until someone notices.
+
+A small Discord bot covers what the invite can't show: the newest posts in `#projects` and `#blogs`, and messages per day for the second chart tab. It also guards the join button. If Discord ever drops the permanent invite, the bot makes a new one, at most one attempt an hour across every instance, and the page swaps it in.
+
+### Reactions with no sign-in, and no tracking
+
+![The latest write-ups, each with hot fix, useful and learned something buttons and their counts](/blog/community/reactions.webp)
+
+Anonymous reactions invite abuse, so the rules are tight:
+
+- Only real post slugs and the three reaction kinds are accepted. Anything else is a 400.
+- One of each kind per post, per visitor, per day, enforced with a Redis `SET NX` and a 24 hour expiry.
+- No more than 30 a minute from one visitor. Past that, the API answers 429.
+- The only thing kept per visitor is a salted one-way hash of their address and the day. It expires after 24 hours and can't be turned back into an address. The [privacy page](/privacy) says the same in plain words.
+
+### Search that knows what you meant
+
+The site's ⌘K search runs two ways at once. Keyword results come instantly from an index in the browser. Results by meaning come from the server: the query is embedded with `bge-small-en-v1.5` running in the function itself, so no visitor query goes to a paid API, and Neon Postgres ranks chunks by full-text rank and pgvector distance, fused with reciprocal rank fusion.
+
+![The search palette answering "how do I stop a payment being charged twice" with the post about fencing a stalled charge first](/blog/community/search.webp)
+
+This week the index learned the fixed pages too, Community included. `G` then `O` opens the page from anywhere, and a question like "where can I talk to other engineers" can find it by meaning, not just by the word "community".
+
+## Try it
+
+- Open [/community](/community) and react to a write-up you liked.
+- Press ⌘K and ask a question you'd ask a colleague, not a search engine.
+- Press `G` then `O` from any page.
+- Join the server from the tile at the top and tell me what to build next.
+
+The whole site is written up on its project page, [developer.ericgitangu.com](/projects/deveric.io), with the performance numbers, the search pipeline and now the community page. If you spot a bug, there's a `#general` channel for that. Bring your own stack trace.
