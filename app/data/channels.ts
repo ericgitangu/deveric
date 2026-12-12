@@ -15,8 +15,11 @@ export type Channel = {
 	/** Highlighted tile on the Contact page (primary call-to-action). */
 	primary?: boolean;
 	/** Surface this profile in the global site footer. Contact-only channels
-	 *  (email, WhatsApp, Discord) are intentionally left out of the footer. */
+	 *  (email, WhatsApp) are intentionally left out of the footer. */
 	footer?: boolean;
+	/** false for links that are not a profile of Eric (e.g. a community
+	 *  invite), so they don't carry rel="me". Defaults to true. */
+	relMe?: boolean;
 };
 
 export const channels: Channel[] = [
@@ -87,9 +90,11 @@ export const channels: Channel[] = [
 	{
 		brand: "discord",
 		name: "Discord",
-		handle: "dev.eric.gitangu",
-		href: "https://discord.com/users/637500198976880670",
+		handle: "Deveric Engineering server",
+		href: "https://discord.gg/dEHBw9dVP5",
 		brandColor: "#5865f2",
+		footer: true,
+		relMe: false,
 	},
 	{
 		brand: "whatsapp",

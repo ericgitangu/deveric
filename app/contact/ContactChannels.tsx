@@ -44,7 +44,11 @@ export function ContactChannels() {
 							href={channel.href}
 							style={style}
 							target={isMail ? undefined : "_blank"}
-							rel="me noopener noreferrer"
+							rel={
+								channel.relMe === false
+									? "noopener noreferrer"
+									: "me noopener noreferrer"
+							}
 						>
 							<span className={styles.logo} aria-hidden="true" />
 							<span className={styles.meta}>
