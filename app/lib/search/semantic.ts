@@ -43,7 +43,7 @@ export async function hybridSearch(
 	databaseUrl: string,
 	query: string,
 	vector: number[],
-	type: "project" | "post" | null,
+	type: "project" | "post" | "page" | null,
 	limit: number,
 ): Promise<{ id: string; score: number }[]> {
 	const sql = neon(databaseUrl);

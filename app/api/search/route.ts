@@ -100,9 +100,6 @@ export async function GET(request: NextRequest) {
 	const databaseUrl = semanticDatabaseUrl();
 	if (!databaseUrl) return reply(off("not_configured"));
 
-	// Only projects and posts are embedded; fixed pages are lexical-only.
-	if (type === "page") return reply({ semantic: true, results: [] }, 200, true);
-
 	// Next 15 removed NextRequest.ip; Vercel puts the client address in x-real-ip.
 	const ip =
 		request.headers.get("x-real-ip") ??
@@ -116,7 +113,7 @@ export async function GET(request: NextRequest) {
 			databaseUrl,
 			normalized,
 			vector,
-			type === "all" ? null : (type as "project" | "post"),
+			type === "all" ? null : (type as "project" | "post" | "page"),
 			RESULT_LIMIT,
 		);
 		return reply({ semantic: true, results }, 200, true);
