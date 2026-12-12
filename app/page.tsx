@@ -19,6 +19,7 @@ const navigation = [
   { name: "Certifications", href: "/certifications" },
   { name: "Contact", href: "/contact" },
   { name: "Blog", href: "/blog" },
+  { name: "Community", href: "/community" },
   { name: "Journal", href: "/journal" },
   { name: "Fun", href: "/fun" },
 ];
