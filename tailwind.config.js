@@ -39,12 +39,15 @@ module.exports = {
 					"conic-gradient(from 0deg, var(--tw-gradient-stops))",
 			},
 			animation: {
-				"fade-in": "fade-in 3s ease-in-out forwards",
-				title: "title 3s ease-out forwards",
+				// Both entrances keep content painted from the first frame (opacity never
+				// sits at 0) and animate only transform/opacity, so the hero text is the
+				// LCP at first paint and the animation stays on the compositor.
+				"fade-in": "fade-in 0.8s ease-out both",
+				title: "title 1.2s cubic-bezier(0.22, 1, 0.36, 1) both",
 				"fade-left": "fade-left 3s ease-in-out forwards",
 				"fade-right": "fade-right 3s ease-in-out forwards",
 				"spin-slow": "spin 3s linear infinite",
-				"gradient-xy": "gradient-xy 3s ease infinite",
+				"gradient-xy": "gradient-xy 3s ease-in-out infinite alternate",
 				"glow-pulse": "glow-pulse 2s ease-in-out infinite",
 				// Duration is set inline by TipFetcher (ADVANCE_MS); 12s is the fallback.
 				"tip-progress": "tip-progress 12s linear forwards",
@@ -56,15 +59,8 @@ module.exports = {
 					"100%": { opacity: "1", transform: "translateY(0)" },
 				},
 				"fade-in": {
-					"0%": {
-						opacity: "0%",
-					},
-					"75%": {
-						opacity: "0%",
-					},
-					"100%": {
-						opacity: "100%",
-					},
+					"0%": { opacity: "0.35", transform: "translateY(6px)" },
+					"100%": { opacity: "1", transform: "translateY(0)" },
 				},
 				"fade-left": {
 					"0%": {
@@ -95,33 +91,12 @@ module.exports = {
 					},
 				},
 				title: {
-					"0%": {
-						"line-height": "0%",
-						"letter-spacing": "0.25em",
-						opacity: "0",
-					},
-					"25%": {
-						"line-height": "0%",
-						opacity: "0%",
-					},
-					"80%": {
-						opacity: "100%",
-					},
-
-					"100%": {
-						"line-height": "100%",
-						opacity: "100%",
-					},
+					"0%": { opacity: "0.6", transform: "scale(0.94)" },
+					"100%": { opacity: "1", transform: "scale(1)" },
 				},
 				"gradient-xy": {
-					"0%, 100%": {
-						"background-size": "400% 400%",
-						"background-position": "left center",
-					},
-					"50%": {
-						"background-size": "200% 200%",
-						"background-position": "right center",
-					},
+					"0%": { transform: "translateX(0)" },
+					"100%": { transform: "translateX(-50%)" },
 				},
 				"tip-progress": {
 					"0%": { transform: "scaleX(0)" },

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, use, useState, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle, XCircle, AlertTriangle, Info, X } from "lucide-react";
 import { useHaptics } from "@/hooks/useHaptics";
@@ -129,12 +129,23 @@ export function HapticSnackbarProvider({
     [haptics]
   );
 
+  // Stable value: every HapticLink and button reads this context, so a new
+  // object per render would re-render all of them whenever a toast changes.
+  const value = useMemo(
+    () => ({ showSnackbar, triggerHaptic }),
+    [showSnackbar, triggerHaptic]
+  );
+
   return (
-    <HapticSnackbarContext.Provider value={{ showSnackbar, triggerHaptic }}>
+    <HapticSnackbarContext value={value}>
       {children}
 
       {/* Snackbar Container */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none">
+      <div
+        role="status"
+        aria-live="polite"
+        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"
+      >
         <AnimatePresence>
           {snackbars.map((snackbar) => {
             const config = severityConfig[snackbar.severity];
@@ -156,7 +167,7 @@ export function HapticSnackbarProvider({
                   shadow-lg min-w-[280px] max-w-[400px]
                 `}
               >
-                <Icon className="w-5 h-5 flex-shrink-0" />
+                <Icon className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
                 <span className="text-sm font-medium flex-1">
                   {snackbar.message}
                 </span>
@@ -165,21 +176,22 @@ export function HapticSnackbarProvider({
                     haptics.click();
                     removeSnackbar(snackbar.id);
                   }}
+                  aria-label="Dismiss"
                   className="p-1 hover:bg-white/10 rounded-full transition-colors"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </motion.div>
             );
           })}
         </AnimatePresence>
       </div>
-    </HapticSnackbarContext.Provider>
+    </HapticSnackbarContext>
   );
 }
 
 export function useHapticSnackbar() {
-  const context = useContext(HapticSnackbarContext);
+  const context = use(HapticSnackbarContext);
   if (!context) {
     throw new Error(
       "useHapticSnackbar must be used within a HapticSnackbarProvider"

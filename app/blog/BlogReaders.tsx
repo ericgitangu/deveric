@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, use } from "react";
 import { ReaderBadge } from "@/community/ReaderBadge";
 import { useReaderStats } from "@/community/useReaderStats";
 
@@ -11,12 +11,12 @@ import { useReaderStats } from "@/community/useReaderStats";
 const Ctx = createContext<ReturnType<typeof useReaderStats>>({ posts: {}, total: null });
 
 export function BlogReaders({ slugs, children }: { slugs: string[]; children: React.ReactNode }) {
-	return <Ctx.Provider value={useReaderStats(slugs, true)}>{children}</Ctx.Provider>;
+	return <Ctx value={useReaderStats(slugs, true)}>{children}</Ctx>;
 }
 
 /** "1,204 readers · 3 reading now" across every post. */
 export function BlogTotals() {
-	const { total } = useContext(Ctx);
+	const { total } = use(Ctx);
 	return (
 		<p className="mb-10 min-h-[1.75rem] text-center animate-fade-in">
 			<ReaderBadge
@@ -28,6 +28,6 @@ export function BlogTotals() {
 }
 
 export function CardReaders({ slug }: { slug: string }) {
-	const { posts } = useContext(Ctx);
+	const { posts } = use(Ctx);
 	return <ReaderBadge stats={posts[slug]} className="mt-3 text-xs text-zinc-500" />;
 }

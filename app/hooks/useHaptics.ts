@@ -23,56 +23,49 @@ const intensityMultiplier: Record<HapticIntensity, number> = {
   heavy: 1.5,
 };
 
+// Haptics hold no state, so the functions live at module scope and the hook
+// returns one shared object. A fresh object per render made every callback
+// that depends on it (and the snackbar context value) change on each render.
+function vibrate(options: HapticOptions = {}) {
+  const { intensity = "medium", pattern = "click" } = options;
+
+  // Check if vibration API is supported
+  if (typeof navigator === "undefined" || !navigator.vibrate) {
+    return false;
+  }
+
+  const basePattern = vibrationPatterns[pattern];
+  const multiplier = intensityMultiplier[intensity];
+
+  // Apply intensity multiplier to vibration durations
+  const adjustedPattern = basePattern.map((duration) =>
+    Math.round(duration * multiplier)
+  );
+
+  try {
+    navigator.vibrate(adjustedPattern);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const haptics = {
+  vibrate,
+  success: (intensity: HapticIntensity = "medium") =>
+    vibrate({ pattern: "success", intensity }),
+  error: (intensity: HapticIntensity = "heavy") =>
+    vibrate({ pattern: "error", intensity }),
+  warning: (intensity: HapticIntensity = "medium") =>
+    vibrate({ pattern: "warning", intensity }),
+  info: (intensity: HapticIntensity = "light") =>
+    vibrate({ pattern: "info", intensity }),
+  click: (intensity: HapticIntensity = "light") =>
+    vibrate({ pattern: "click", intensity }),
+  navigation: (intensity: HapticIntensity = "light") =>
+    vibrate({ pattern: "navigation", intensity }),
+};
+
 export function useHaptics() {
-  const vibrate = (options: HapticOptions = {}) => {
-    const { intensity = "medium", pattern = "click" } = options;
-
-    // Check if vibration API is supported
-    if (typeof navigator === "undefined" || !navigator.vibrate) {
-      return false;
-    }
-
-    const basePattern = vibrationPatterns[pattern];
-    const multiplier = intensityMultiplier[intensity];
-
-    // Apply intensity multiplier to vibration durations
-    const adjustedPattern = basePattern.map((duration) =>
-      Math.round(duration * multiplier)
-    );
-
-    try {
-      navigator.vibrate(adjustedPattern);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-
-  const success = (intensity: HapticIntensity = "medium") =>
-    vibrate({ pattern: "success", intensity });
-
-  const error = (intensity: HapticIntensity = "heavy") =>
-    vibrate({ pattern: "error", intensity });
-
-  const warning = (intensity: HapticIntensity = "medium") =>
-    vibrate({ pattern: "warning", intensity });
-
-  const info = (intensity: HapticIntensity = "light") =>
-    vibrate({ pattern: "info", intensity });
-
-  const click = (intensity: HapticIntensity = "light") =>
-    vibrate({ pattern: "click", intensity });
-
-  const navigation = (intensity: HapticIntensity = "light") =>
-    vibrate({ pattern: "navigation", intensity });
-
-  return {
-    vibrate,
-    success,
-    error,
-    warning,
-    info,
-    click,
-    navigation,
-  };
+  return haptics;
 }

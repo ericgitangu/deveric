@@ -89,7 +89,7 @@
 }
 
 .meta {
-	color: #52525b; /* zinc-600 */
+	color: #a1a1aa; /* zinc-400: 4.5:1+ on the footer's near-black */
 	font-size: 0.75rem;
 	line-height: 1.5;
 }

@@ -77,9 +77,10 @@ export const Navigation: React.FC = () => {
 					<div className="flex shrink-0 items-center gap-2 sm:gap-3">
 						<HapticLink
 							href="/"
+							aria-label="Home"
 							className="duration-200 text-zinc-300 hover:text-zinc-100 text-sm"
 						>
-							<ArrowLeft className="w-6 h-6 " />
+							<ArrowLeft className="w-6 h-6" aria-hidden="true" />
 						</HapticLink>
 						<button
 							type="button"

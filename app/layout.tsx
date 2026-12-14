@@ -4,7 +4,6 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Inter } from "next/font/google";
 import LocalFont from "next/font/local";
 import { Metadata, Viewport } from "next";
-import { SnackbarProvider } from "@/context/SnakebarContext";
 import { HapticSnackbarProvider } from "@/context/HapticSnackbarContext";
 import { PWAInstallPrompt } from "./components/PWAInstallPrompt";
 import { BusinessCardPanel } from "./components/BusinessCardPanel";
@@ -140,41 +139,39 @@ export default function RootLayout({
 				/>
 			</head>
 			<body
-				className={`bg-black ${
-					process.env.NODE_ENV === "development" ? "debug-screens" : undefined
-				}`}
+				className={
+					process.env.NODE_ENV === "development" ? "bg-black debug-screens" : "bg-black"
+				}
 			>
 				{/* Providers live INSIDE <body>. HapticSnackbarProvider renders a
 				    <div> after its children; as a direct child of <html> the HTML
 				    parser moves it into <body>, so the server tree and React's tree
 				    disagree (hydration errors #418/#423) and React re-renders the
 				    whole document on the client. */}
-				<SnackbarProvider>
-					<HapticSnackbarProvider>
-						<Analytics />
-						<SpeedInsights />
-						{children}
-						<Footer />
-						<CommandPalette />
-						<BusinessCardPanel />
-						<PWAInstallPrompt />
-						<Script id="sw-register" strategy="afterInteractive">
-							{`
-								if ('serviceWorker' in navigator) {
-									window.addEventListener('load', () => {
-										navigator.serviceWorker.register('/sw.js')
-											.then((registration) => {
-												console.log('SW registered:', registration.scope);
-											})
-											.catch((error) => {
-												console.log('SW registration failed:', error);
-											});
-									});
-								}
-							`}
-						</Script>
-					</HapticSnackbarProvider>
-				</SnackbarProvider>
+				<HapticSnackbarProvider>
+					<Analytics />
+					<SpeedInsights />
+					{children}
+					<Footer />
+					<CommandPalette />
+					<BusinessCardPanel />
+					<PWAInstallPrompt />
+					<Script id="sw-register" strategy="afterInteractive">
+						{`
+							if ('serviceWorker' in navigator) {
+								window.addEventListener('load', () => {
+									navigator.serviceWorker.register('/sw.js')
+										.then((registration) => {
+											console.log('SW registered:', registration.scope);
+										})
+										.catch((error) => {
+											console.log('SW registration failed:', error);
+										});
+								});
+							}
+						`}
+					</Script>
+				</HapticSnackbarProvider>
 			</body>
 		</html>
 	);

@@ -96,7 +96,7 @@ function TechIcon({ tech }: { tech: Technology }) {
   if (!Icon) return null;
   return (
     <div className="flex flex-col items-center gap-1">
-      <Icon className="w-6 h-6 text-zinc-400 group-hover:text-zinc-300 transition-colors" />
+      <Icon aria-hidden="true" className="w-6 h-6 text-zinc-400 group-hover:text-zinc-300 transition-colors" />
       <span className="text-[10px] text-zinc-500">{tech.name}</span>
     </div>
   );
