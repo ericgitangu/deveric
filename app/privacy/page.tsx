@@ -12,14 +12,15 @@ export default function Privacy() {
 	return (
 		<LegalPage
 			title="Privacy policy"
-			updated="December 12, 2026"
+			updated="December 14, 2026"
 			intro="This covers developer.ericgitangu.com and the Deveric Engineering bot on Discord. Both are run by Eric Gitangu in Nairobi, Kenya. The short version: no accounts, no ads, no selling data, and as little stored as the features need."
 			sections={[
 				{
 					heading: "The website",
 					body: [
 						"Page views and load speed are measured with Vercel Web Analytics and Speed Insights. They use no cookies and report aggregate numbers, not who you are.",
-						"When you react to a post on the community page, the site keeps a count per post and a one-way hash made from your network address and the day. The hash only stops the same visitor reacting twice in a day and expires after 24 hours. Your browser also remembers which posts you reacted to, in local storage on your own device.",
+						"When you read a post or react to one, your browser gets a cookie named dv_vid holding a random id. It isn't tied to your name, account or device, and it is used only to count each reader once and to keep one reaction of each kind per post per person. It lasts a year; clearing your cookies removes it.",
+						"The site stores a one-way, salted hash of that id next to the reactions you gave, so everyone sees the same totals and your reactions stay pressed when you come back. Reader counts are kept as a HyperLogLog, a fixed-size sketch that counts visitors without storing who they are. Your network address is used only to limit reactions to 30 a minute, through a hash that expires after a minute.",
 					],
 				},
 				{
@@ -33,7 +34,7 @@ export default function Privacy() {
 				{
 					heading: "Where data lives and for how long",
 					body: [
-						"Counts and the latest snapshot are kept in an Upstash Redis database. The snapshot is replaced every few minutes; hourly totals for the engagement chart are kept for up to four months.",
+						"Counts and the latest snapshot are kept in an Upstash Redis database. The snapshot is replaced every few minutes; hourly totals for the engagement chart are kept for up to four months; reaction totals, the hashed ids beside them and reader counts are kept while the post is up.",
 						"Public numbers from DEV and Hashnode (reactions and comments on posts) are read from their public APIs and cached the same way.",
 					],
 				},
