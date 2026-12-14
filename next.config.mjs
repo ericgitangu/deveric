@@ -7,9 +7,6 @@ const nextConfig = {
 	pageExtensions: ["js", "jsx", "ts", "tsx", "md", "mdx"],
 	experimental: {
 		mdxRs: true,
-		// Inline the (small) Tailwind stylesheet into the HTML so first paint
-		// doesn't wait on a separate render-blocking CSS request.
-		inlineCss: true,
 	},
 	// Site search's self-hosted embedder (app/lib/search/embedder.mjs):
 	// load these from node_modules at runtime instead of bundling them.
