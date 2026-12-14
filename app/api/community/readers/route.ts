@@ -1,21 +1,27 @@
 import { NextResponse } from "next/server";
 import { publishedPosts } from "../../../blog/posts";
-import { countReader, getReaders } from "../../../lib/community/store";
+import { beatReader, getReaderStats } from "../../../lib/community/store";
 import { keepVisitor, looksLikeBot, sameOrigin, visitor } from "../../../lib/community/visitor";
 
-// Unique readers per write-up. GET reads the counts for up to 20 posts; POST
-// counts this visitor as a reader of one post (once, however often they come
-// back) and returns the new count.
+// Readers per write-up. GET reads the counts for up to 20 posts (and, with
+// total=1, the blog-wide totals). POST, sent when a post page opens and every
+// 30 seconds while it stays open, counts this visitor as a reader (once,
+// however often they come back) and checks them in as reading now.
 export const dynamic = "force-dynamic";
 
-const SLUGS = new Set(publishedPosts.map((p) => p.slug));
+const ALL = publishedPosts.map((p) => p.slug);
+const SLUGS = new Set(ALL);
 
 export async function GET(request: Request) {
-	const raw = new URL(request.url).searchParams.get("slugs") ?? "";
-	const slugs = raw.split(",").filter((s) => SLUGS.has(s)).slice(0, 20);
+	const params = new URL(request.url).searchParams;
+	const slugs = (params.get("slugs") ?? "")
+		.split(",")
+		.filter((s) => SLUGS.has(s))
+		.slice(0, 20);
+	const { posts, total } = await getReaderStats(slugs, params.get("total") === "1" ? ALL : undefined);
 	return NextResponse.json(
-		{ readers: await getReaders(slugs) },
-		{ headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" } },
+		{ readers: posts, total },
+		{ headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30" } },
 	);
 }
 
@@ -30,12 +36,12 @@ export async function POST(request: Request) {
 	}
 	if (!SLUGS.has(slug)) return NextResponse.json({ ok: false }, { status: 400 });
 	const v = visitor(request);
-	const readers = looksLikeBot(request)
-		? (await getReaders([slug]))[slug]
-		: await countReader(slug, v.id);
-	if (readers === null) return NextResponse.json({ ok: false }, { status: 503 });
+	const stats = looksLikeBot(request)
+		? (await getReaderStats([slug])).posts[slug]
+		: await beatReader(slug, v.id);
+	if (stats === null) return NextResponse.json({ ok: false }, { status: 503 });
 	return keepVisitor(
-		NextResponse.json({ ok: true, readers }, { headers: { "Cache-Control": "private, no-store" } }),
+		NextResponse.json({ ok: true, ...stats }, { headers: { "Cache-Control": "private, no-store" } }),
 		v,
 	);
 }

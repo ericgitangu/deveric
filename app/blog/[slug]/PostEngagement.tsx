@@ -1,68 +1,46 @@
 "use client";
 
-import { Brain, Eye, Flame, ThumbsUp } from "lucide-react";
+import { Brain, Flame, ThumbsUp } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ReaderBadge } from "@/community/ReaderBadge";
 import { REACTION_LABELS, useReactions } from "@/community/useReactions";
+import { arrived, useLiveReader } from "@/community/useReaderStats";
 import { REACTION_KINDS, type ReactionKind } from "@/lib/community/types";
 
 // Readers and reactions on a post page. The page itself is static; these
-// numbers load in the browser. The reader count is posted once per page load
-// (shared by both spots that show it), and only then are reactions read, so a
-// first-time visitor gets one anonymous id, not two.
+// numbers load in the browser. Reactions are read only after the first reader
+// check-in returns, so a first-time visitor gets one anonymous id, not two.
 
 const ICONS: Record<ReactionKind, typeof Flame> = { fire: Flame, clap: ThumbsUp, brain: Brain };
-const calls = new Map<string, Promise<number | null>>();
 
-function readers(slug: string): Promise<number | null> {
-	let p = calls.get(slug);
-	if (!p) {
-		p = fetch("/api/community/readers", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ slug }),
-		})
-			.then((r) => (r.ok ? r.json() : null))
-			.then((b) => (typeof b?.readers === "number" ? b.readers : null))
-			.catch(() => null);
-		calls.set(slug, p);
-	}
-	return p;
-}
-
-function useReaders(slug: string) {
-	const [n, setN] = useState<number | null>(null);
-	const [done, setDone] = useState(false);
-	useEffect(() => {
-		let live = true;
-		readers(slug).then((v) => {
-			if (!live) return;
-			setN(v);
-			setDone(true);
-		});
-		return () => {
-			live = false;
-		};
-	}, [slug]);
-	return { n, done };
-}
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-/** "12 readers", for the post header. */
+/** "12 readers · 2 reading now", for the post header. Updates every 30 seconds. */
 export function PostStats({ slug }: { slug: string }) {
-	const { n } = useReaders(slug);
-	if (n === null) return null;
+	const stats = useLiveReader(slug);
 	return (
-		<p className="mt-3 inline-flex items-center gap-1.5 text-sm text-zinc-400">
-			<Eye aria-hidden="true" className="h-4 w-4" />
-			{plural(n, "reader", "readers")}
+		<p className="mt-4 min-h-[1.5rem]">
+			<ReaderBadge
+				stats={stats}
+				className="rounded-full border border-zinc-700 bg-zinc-900/60 px-3 py-1 text-sm text-zinc-300"
+			/>
 		</p>
 	);
 }
 
+function useArrived(slug: string) {
+	const [done, setDone] = useState(false);
+	useEffect(() => {
+		let live = true;
+		arrived(slug).then(() => live && setDone(true));
+		return () => {
+			live = false;
+		};
+	}, [slug]);
+	return done;
+}
+
 /** The reaction buttons under the post. */
 export function PostReactions({ slug }: { slug: string }) {
-	const { done } = useReaders(slug);
+	const done = useArrived(slug);
 	const { counts, mine, react } = useReactions([slug], done);
 	return (
 		<div className="not-prose mt-12 flex flex-wrap items-center gap-3">
