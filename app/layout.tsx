@@ -107,6 +107,8 @@ export const metadata: Metadata = {
 const inter = Inter({
 	subsets: ["latin"],
 	variable: "--font-inter",
+	// "optional" never swaps after first paint, so the home intro can't reflow (CLS).
+	display: "optional",
 });
 
 const calSans = LocalFont({
