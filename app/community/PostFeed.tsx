@@ -11,8 +11,9 @@ import { REACTION_LABELS as LABELS, useReactions } from "./useReactions";
 
 // The #blogs feed: every write-up, five to a page. Page one is server-rendered
 // so its links are in the HTML; paging happens in the browser. Visitors can
-// react to any post; the server keeps one of each kind per post per visitor
-// and shows everyone the same totals, plus how many people read each post.
+// react to any post (a second tap takes it back); the server keeps one of each
+// kind per post per visitor and shows everyone the same totals, plus how many
+// people read each post.
 
 export type FeedPost = {
 	slug: string;

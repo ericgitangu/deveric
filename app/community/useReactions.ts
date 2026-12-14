@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { toggleLocal } from "@/lib/community/reaction-toggle";
 import { type ReactionCounts, type ReactionKind } from "@/lib/community/types";
 
 // Shared by the community feed and each post page. Totals and "which ones
 // did I give" both come from the server, so every visitor sees the same
-// numbers and a reaction stays pressed on later visits.
+// numbers and a reaction stays pressed on later visits. A second tap on a
+// pressed reaction takes it back.
 
 const ZERO: ReactionCounts = { fire: 0, clap: 0, brain: 0 };
 
@@ -35,13 +37,13 @@ export function useReactions(slugs: string[], ready = true) {
 
 	const react = useCallback(
 		async (slug: string, kind: ReactionKind) => {
-			if (mine[slug]?.includes(kind)) return;
 			const before = { counts: counts[slug] ?? ZERO, mine: mine[slug] ?? [] };
-			setMine((m) => ({ ...m, [slug]: [...before.mine, kind] }));
-			setCounts((c) => ({ ...c, [slug]: { ...before.counts, [kind]: before.counts[kind] + 1 } }));
+			const next = toggleLocal(before.counts, before.mine, kind);
+			setMine((m) => ({ ...m, [slug]: next.mine }));
+			setCounts((c) => ({ ...c, [slug]: next.counts }));
 			try {
 				const res = await fetch("/api/community/react", {
-					method: "POST",
+					method: next.giving ? "POST" : "DELETE",
 					headers: { "content-type": "application/json" },
 					body: JSON.stringify({ slug, kind }),
 				});

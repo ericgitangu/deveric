@@ -52,11 +52,11 @@ A small Discord bot covers what the invite can't show: the newest posts in `#pro
 Anonymous reactions invite abuse, so the rules are tight:
 
 - Only real post slugs and the three reaction kinds are accepted. Anything else is a 400.
-- One of each kind per post, per visitor, for good. A visitor is a random id in a first-party `dv_vid` cookie, and the store keeps only a salted one-way hash of it in a Redis set per post and kind. Only a first add to that set bumps the total, so everyone sees the same numbers and your reactions stay pressed when you come back.
+- One of each kind per post, per visitor, for good. A visitor is a random id in a first-party `dv_vid` cookie, and the store keeps only a salted one-way hash of it in a Redis set per post and kind. Only a first add to that set bumps the total, so everyone sees the same numbers and your reactions stay pressed when you come back. A second tap takes a reaction back, and the total goes down only if that visitor had given it.
 - No more than 30 a minute from one visitor. Past that, the API answers 429. The network address is used only for this limit, through a hash that expires after a minute.
 - Readers are counted the same way, once per visitor, in a HyperLogLog: a fixed-size sketch that counts people without storing who they are. The [privacy page](/privacy) says the same in plain words.
 
-(Update, December 14: the first version kept one reaction per visitor per day, keyed on a hash of the address. It now keys on the cookie, so a reaction counts once and stays.)
+(Update, December 14: the first version kept one reaction per visitor per day, keyed on a hash of the address. It now keys on the cookie, so a reaction counts once and stays until you tap it again to take it back.)
 
 ### Search that knows what you meant
 

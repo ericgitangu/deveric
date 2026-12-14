@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { redis, redisConfigured } from "../redis";
 import { botConfigured, createInvite, fetchActivity, fetchGuildCounts } from "./discord-bot";
+import { takeBack } from "./reaction-toggle";
 import { InviteGoneError, fetchDevto, fetchDiscord, fetchHashnode } from "./sources";
 import {
 	type CommunitySnapshot,
@@ -296,11 +297,36 @@ export type ReactResult =
 	| { ok: true; counts: ReactionCounts; counted: boolean; mine: ReactionKind[] }
 	| { ok: false; reason: "rate_limited" | "unavailable" };
 
+const BURST_LIMIT = 30;
+
+/** Gives and take-backs share the 30-a-minute limit per network address. */
+async function overLimit(address: string): Promise<boolean> {
+	const minute = Math.floor(Date.now() / 60_000);
+	const burstKey = K.burst(visitorHash([address, String(minute)]));
+	const burst = await redis.incr(burstKey);
+	if (burst === 1) await redis.expire(burstKey, 60);
+	return burst > BURST_LIMIT;
+}
+
+/** The post's totals and which kinds this visitor has given, after a change. */
+async function readOne(slug: string, who: string, counted: boolean): Promise<ReactResult> {
+	const p = redis.pipeline();
+	p.hgetall(K.reactions(slug));
+	for (const k of REACTION_KINDS) p.sismember(K.who(slug, k), who);
+	const [h, ...flags] = await p.exec<unknown[]>();
+	return {
+		ok: true,
+		counts: counts(h as Record<string, unknown> | null),
+		counted,
+		mine: REACTION_KINDS.filter((_, j) => Number(flags[j]) === 1),
+	};
+}
+
 /**
- * One reaction of each kind per post per visitor, for good. The visitor is
- * the anonymous id in their cookie; the network address is only used for the
- * 30-a-minute limit and, for one day after this change, to skip visitors who
- * already reacted under the old once-a-day rule.
+ * One reaction of each kind per post per visitor, kept until they take it
+ * back. The visitor is the anonymous id in their cookie; the network address
+ * is only used for the 30-a-minute limit and, for one day after this change,
+ * to skip visitors who already reacted under the old once-a-day rule.
  */
 export async function react(
 	slug: string,
@@ -310,28 +336,40 @@ export async function react(
 ): Promise<ReactResult> {
 	if (!redisConfigured()) return { ok: false, reason: "unavailable" };
 	const day = new Date().toISOString().slice(0, 10);
-	const minute = Math.floor(Date.now() / 60_000);
-	const burstKey = K.burst(visitorHash([address, String(minute)]));
 	const legacyKey = K.once(visitorHash([address, slug, kind, day]));
 	const who = visitorHash([visitorKey]);
 	const result = await safe(async (): Promise<ReactResult> => {
-		const burst = await redis.incr(burstKey);
-		if (burst === 1) await redis.expire(burstKey, 60);
-		if (burst > 30) return { ok: false, reason: "rate_limited" };
+		if (await overLimit(address)) return { ok: false, reason: "rate_limited" };
 		const added = await redis.sadd(K.who(slug, kind), who);
 		const legacy = added ? await redis.exists(legacyKey) : 1;
 		const counted = added === 1 && legacy === 0;
 		if (counted) await redis.hincrby(K.reactions(slug), kind, 1);
-		const p = redis.pipeline();
-		p.hgetall(K.reactions(slug));
-		for (const k of REACTION_KINDS) p.sismember(K.who(slug, k), who);
-		const [h, ...flags] = await p.exec<unknown[]>();
-		return {
-			ok: true,
-			counts: counts(h as Record<string, unknown> | null),
-			counted,
-			mine: REACTION_KINDS.filter((_, j) => Number(flags[j]) === 1),
+		return readOne(slug, who, counted);
+	});
+	return result ?? { ok: false, reason: "unavailable" };
+}
+
+/**
+ * Takes back a reaction this visitor gave. `counted` says whether one was
+ * taken back; a visitor who never gave it changes nothing.
+ */
+export async function unreact(
+	slug: string,
+	kind: ReactionKind,
+	visitorKey: string,
+	address: string,
+): Promise<ReactResult> {
+	if (!redisConfigured()) return { ok: false, reason: "unavailable" };
+	const who = visitorHash([visitorKey]);
+	const result = await safe(async (): Promise<ReactResult> => {
+		if (await overLimit(address)) return { ok: false, reason: "rate_limited" };
+		const store = {
+			srem: (key: string, member: string) => redis.srem(key, member),
+			hincrby: (key: string, field: string, by: number) => redis.hincrby(key, field, by),
+			hset: (key: string, values: Record<string, number>) => redis.hset(key, values),
 		};
+		const taken = await takeBack(store, K.reactions(slug), K.who(slug, kind), kind, who);
+		return readOne(slug, who, taken);
 	});
 	return result ?? { ok: false, reason: "unavailable" };
 }
