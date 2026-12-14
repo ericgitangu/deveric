@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-// The home-page name reveal: letters start spread apart and invisible, then
+// The page title reveal (home name and section titles): letters start spread apart and invisible, then
 // close in to normal spacing as they fade up.
 //
 // The original effect animated letter-spacing and line-height, which re-lays

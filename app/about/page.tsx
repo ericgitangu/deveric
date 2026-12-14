@@ -4,6 +4,7 @@ import { Navigation } from "../components/nav";
 import { BioSection } from "../components/BioSection";
 import { SkillCarousel } from "../components/SkillCarousel";
 import { education, experience } from "./data";
+import { TrackingIn } from "@/components/TrackingIn";
 
 export default function About() {
   return (
@@ -17,8 +18,8 @@ export default function About() {
       {/* Main Content */}
       <main className="relative z-10 flex flex-col items-center px-4 py-16 md:py-24">
         {/* Title */}
-        <h1 className="text-4xl text-transparent duration-1000 bg-white cursor-default text-edge-outline animate-title font-display sm:text-6xl md:text-9xl whitespace-nowrap bg-clip-text mb-8">
-          About
+        <h1 aria-label="About" className="text-4xl cursor-default text-edge-outline font-display sm:text-6xl md:text-9xl whitespace-nowrap mb-8 text-white">
+          <TrackingIn text="About" />
         </h1>
 
         {/* Divider */}

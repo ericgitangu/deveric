@@ -3,6 +3,7 @@
 import React from "react";
 import Particles from "../components/particles";
 import { Navigation } from "../components/nav";
+import { TrackingIn } from "@/components/TrackingIn";
 
 export default function Journal() {
 	const redirectUrl = "https://reflect.ericgitangu.com";
@@ -14,8 +15,8 @@ export default function Journal() {
 				className="absolute inset-0 -z-10 animate-fade-in"
 				quantity={100}
 			/>
-			<h1 className="z-10 text-4xl text-transparent duration-1000 bg-white text-edge-outline animate-title font-display sm:text-6xl md:text-9xl whitespace-nowrap bg-clip-text">
-				Journal
+			<h1 aria-label="Journal" className="z-10 text-4xl text-edge-outline font-display sm:text-6xl md:text-9xl whitespace-nowrap text-white">
+				<TrackingIn text="Journal" />
 			</h1>
 			<div className="hidden w-screen h-px animate-glow md:block animate-fade-right bg-gradient-to-r from-zinc-300/0 via-zinc-300/50 to-zinc-300/0" />
 			<div className="my-8 text-center animate-fade-in max-w-2xl px-4">
