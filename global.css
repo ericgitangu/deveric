@@ -68,6 +68,7 @@ dialog.site-search[open]::backdrop { animation: site-search-backdrop-in 140ms ea
    motion. Content is already painted at full size either way. */
 @media (prefers-reduced-motion: reduce) {
   .animate-title,
+  .animate-tracking-in,
   .animate-fade-in,
   .animate-fade-left,
   .animate-fade-right {
