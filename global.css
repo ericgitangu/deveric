@@ -3,6 +3,12 @@
 @tailwind utilities;
 
 @layer base {
+  /* w-screen (100vw) glow lines count the vertical scrollbar and pushed
+     desktop pages a few px wide. Clip horizontal overflow at the root;
+     clip keeps sticky elements working, unlike hidden. */
+  html {
+    overflow-x: clip;
+  }
   .text-edge-outline {
     -webkit-text-stroke: 1px rgba(255,255,255,0.3);
   }
