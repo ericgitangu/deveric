@@ -5,6 +5,7 @@ import Particles from "../components/particles";
 import { Navigation } from "../components/nav";
 import { CertificationCarousel } from "../components/CertificationCarousel";
 import { linkedInSkillsUrl } from "./data";
+import { TrackingIn } from "@/components/TrackingIn";
 
 export default function Certification() {
   return (
@@ -17,8 +18,8 @@ export default function Certification() {
 
       <main className="relative z-10 flex flex-col items-center px-4 py-16 md:py-24">
         {/* Title */}
-        <h1 className="text-4xl text-transparent duration-1000 bg-white cursor-default text-edge-outline animate-title font-display sm:text-6xl md:text-9xl whitespace-nowrap bg-clip-text mb-8">
-          Certifications
+        <h1 aria-label="Certifications" className="text-4xl cursor-default text-edge-outline font-display sm:text-6xl md:text-9xl whitespace-nowrap mb-8 text-white">
+          <TrackingIn text="Certifications" />
         </h1>
 
         {/* Divider */}

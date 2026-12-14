@@ -67,7 +67,7 @@ dialog.site-search[open]::backdrop { animation: site-search-backdrop-in 140ms ea
 /* Entrance animations are decoration: skip them for people who ask for less
    motion. Content is already painted at full size either way. */
 @media (prefers-reduced-motion: reduce) {
-  .animate-title,
+  .animate-tracking-in,
   .animate-fade-in,
   .animate-fade-left,
   .animate-fade-right {

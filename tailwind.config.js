@@ -39,11 +39,13 @@ module.exports = {
 					"conic-gradient(from 0deg, var(--tw-gradient-stops))",
 			},
 			animation: {
-				// Both entrances keep content painted from the first frame (opacity never
-				// sits at 0) and animate only transform/opacity, so the hero text is the
+				// fade-in keeps content painted from the first frame (opacity never
+				// sits at 0) and animates only transform/opacity, so the hero text is the
 				// LCP at first paint and the animation stays on the compositor.
 				"fade-in": "fade-in 0.8s ease-out both",
-				title: "title 1.2s cubic-bezier(0.22, 1, 0.36, 1) both",
+				// Page title reveal, same timing as the original letter-spacing title
+				// animation; see app/components/TrackingIn.tsx.
+				"tracking-in": "tracking-in 3s ease-out both",
 				"fade-left": "fade-left 3s ease-in-out forwards",
 				"fade-right": "fade-right 3s ease-in-out forwards",
 				"spin-slow": "spin 3s linear infinite",
@@ -90,9 +92,13 @@ module.exports = {
 						opacity: "0%",
 					},
 				},
-				title: {
-					"0%": { opacity: "0.6", transform: "scale(0.94)" },
-					"100%": { opacity: "1", transform: "scale(1)" },
+				"tracking-in": {
+					// --d is the letter's distance from the word's centre, so a 0.25em
+					// offset per step matches letter-spacing: 0.25em on centred text.
+					"0%": { opacity: "0", transform: "translateX(calc(var(--d, 0) * 0.25em))" },
+					"25%": { opacity: "0" },
+					"80%": { opacity: "1" },
+					"100%": { opacity: "1", transform: "translateX(0)" },
 				},
 				"gradient-xy": {
 					"0%": { transform: "translateX(0)" },

@@ -8,6 +8,7 @@ import { ScrollHint } from "./components/ScrollHint";
 import { BioSection } from "./components/BioSection";
 import { SkillCarousel } from "./components/SkillCarousel";
 import { HapticLink } from "./components/HapticLink";
+import { TrackingIn } from "./components/TrackingIn";
 import { GlowButton } from "./components/GlowButton";
 import { SearchTrigger } from "./components/search/SearchTrigger";
 import { useHapticSnackbar } from "@/context/HapticSnackbarContext";
@@ -117,16 +118,23 @@ export default function Home() {
             searches); "(deveric)" keeps the handle crawlable and sits tight
             under the name, centred on the name rather than name + photo.
             Sizes step down from md:text-9xl: the longer name overflows at md. */}
-        <h1 className="z-10 flex items-center gap-3 duration-1000 cursor-default animate-title font-display sm:gap-5">
+        {/* The name closes in from wide letter spacing as it fades up (see
+            TrackingIn): transform and opacity only, so no layout shift. */}
+        <h1
+          aria-label="Eric Gitangu (deveric)"
+          className="z-10 flex items-center gap-3 cursor-default font-display sm:gap-5"
+        >
           <span className="flex flex-col items-center">
-            <span className="text-4xl leading-none text-transparent bg-white text-edge-outline sm:text-6xl lg:text-8xl whitespace-nowrap bg-clip-text">
-              Eric Gitangu
-            </span>{" "}
-            <span className="mt-1 text-base leading-none text-zinc-400 sm:mt-2 sm:text-xl lg:text-3xl">
-              (deveric)
-            </span>
+            <TrackingIn
+              text="Eric Gitangu"
+              className="text-4xl leading-none text-white text-edge-outline sm:text-6xl lg:text-8xl whitespace-nowrap"
+            />{" "}
+            <TrackingIn
+              text="(deveric)"
+              className="mt-1 text-base leading-none text-zinc-400 sm:mt-2 sm:text-xl lg:text-3xl whitespace-nowrap"
+            />
           </span>
-          <span aria-hidden="true">
+          <span aria-hidden="true" className="animate-tracking-in">
             <Image
               style={{ borderRadius: "50%" }}
               src="/favicon.png"

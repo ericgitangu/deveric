@@ -14,6 +14,7 @@ import { PROJECTS_PAGE_SIZE, pageCount, pageSlice } from "@/lib/pagination";
 import { projectDisplayOrder } from "./order";
 import { ProjectFilters, type FilterProject } from "./filters";
 import { TechRow } from "./tech-row";
+import { TrackingIn } from "@/components/TrackingIn";
 
 // Page 1 keeps the original layout (featured card, two highlights, then the
 // three-column grid); later pages are the grid alone. Both sit inside
@@ -75,8 +76,8 @@ export async function ProjectsListing({ page }: { page: number }) {
 			/>
 			{/* Same hero treatment as About, Journal, Contact and Blog. */}
 			<main className="relative z-10 flex flex-col items-center px-4 pt-16 md:pt-24">
-				<h1 className="mb-8 text-4xl text-transparent duration-1000 bg-white cursor-default text-edge-outline animate-title font-display sm:text-6xl md:text-9xl whitespace-nowrap bg-clip-text">
-					Projects
+				<h1 aria-label="Projects" className="mb-8 text-4xl cursor-default text-edge-outline font-display sm:text-6xl md:text-9xl whitespace-nowrap text-white">
+					<TrackingIn text="Projects" />
 				</h1>
 				<div className="hidden w-screen h-px mb-12 animate-glow md:block animate-fade-right bg-gradient-to-r from-zinc-300/0 via-zinc-300/50 to-zinc-300/0" />
 				{page === 1 ? (

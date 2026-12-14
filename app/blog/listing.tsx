@@ -14,6 +14,7 @@ import {
 import { displayTitle } from "@/lib/seo";
 import { BlogReaders, BlogTotals, CardReaders } from "./BlogReaders";
 import { formatDate, postPageCount, publishedPosts } from "./posts";
+import { TrackingIn } from "@/components/TrackingIn";
 
 // The blog index, one page at a time (newest first). The list sits inside
 // ListSearch, so a query searches every post, not just this page.
@@ -50,8 +51,8 @@ export function BlogListing({ page }: { page: number }) {
 				    prefix keeps the h1 "Engineering blog" for crawlers and screen
 				    readers while the visible title stays short enough for the
 				    outlined display size. */}
-				<h1 className="mb-8 text-4xl text-transparent duration-1000 bg-white cursor-default text-edge-outline animate-title font-display sm:text-6xl md:text-9xl whitespace-nowrap bg-clip-text">
-					<span className="sr-only">Engineering </span>Blog
+				<h1 aria-label="Engineering Blog" className="mb-8 text-4xl cursor-default text-edge-outline font-display sm:text-6xl md:text-9xl whitespace-nowrap text-white">
+					<span className="sr-only">Engineering </span><TrackingIn text="Blog" />
 				</h1>
 				<div className="hidden w-screen h-px mb-12 animate-glow md:block animate-fade-right bg-gradient-to-r from-zinc-300/0 via-zinc-300/50 to-zinc-300/0" />
 				<BlogReaders slugs={posts.map((p) => p.slug)}>
