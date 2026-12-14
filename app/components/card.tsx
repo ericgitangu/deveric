@@ -6,24 +6,28 @@ import {
 	useSpring,
 } from "framer-motion";
 
-import { PropsWithChildren, useEffect, useRef, useState } from "react";
+import { PropsWithChildren, useEffect, useRef, useSyncExternalStore } from "react";
+
+const FINE_POINTER = "(hover: hover) and (pointer: fine)";
+const subscribeFinePointer = (onChange: () => void) => {
+	const mq = window.matchMedia(FINE_POINTER);
+	mq.addEventListener("change", onChange);
+	return () => mq.removeEventListener("change", onChange);
+};
 
 export const Card: React.FC<PropsWithChildren> = ({ children }) => {
 	const prefersReduced = useReducedMotion();
-	const [finePointer, setFinePointer] = useState(false);
+	const finePointer = useSyncExternalStore(
+		subscribeFinePointer,
+		() => window.matchMedia(FINE_POINTER).matches,
+		() => false,
+	);
 
 	// The spotlight effect only helps a hover-capable fine pointer (a desktop
 	// mouse). Touch devices get nothing from it but still pay the per-move
 	// repaint cost of an animated mask-image, so skip it there — and when the
 	// visitor asked for reduced motion. This is the main INP win on card-heavy
 	// pages (/projects, /blog, /journal) where ~20 cards mount at once.
-	useEffect(() => {
-		const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
-		const update = () => setFinePointer(mq.matches);
-		update();
-		mq.addEventListener("change", update);
-		return () => mq.removeEventListener("change", update);
-	}, []);
 
 	const interactive = finePointer && !prefersReduced;
 

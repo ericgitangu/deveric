@@ -38,7 +38,7 @@ type FilterType = "all" | "featured" | CertificationDomain | CertificationAuthor
 
 export function CertificationCarousel() {
   const [[page, direction], setPage] = useState([0, 0]);
-  const [filter, setFilter] = useState<FilterType>("featured");
+  const [filter, setFilterState] = useState<FilterType>("featured");
   const [filterMode, setFilterMode] = useState<"domain" | "authority">("domain");
   const [isAutoScrollPaused, setIsAutoScrollPaused] = useState(false);
   const pauseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -53,10 +53,12 @@ export function CertificationCarousel() {
     return certifications.filter((c) => c.authority === filter);
   }, [filter]);
 
-  // Reset page when filter changes
-  useEffect(() => {
+  // Changing the filter starts from the first page, in the same render
+  // (an effect would paint the old page index against the new list first).
+  const setFilter = (next: FilterType) => {
+    setFilterState(next);
     setPage([0, 0]);
-  }, [filter]);
+  };
 
   const pauseAutoScroll = useCallback(() => {
     setIsAutoScrollPaused(true);

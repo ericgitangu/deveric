@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import {
   CreditCard,
@@ -31,7 +31,7 @@ const contactData = {
   whatsapp: "https://wa.me/qr/XQWQZQC6ZYQQO1",
   website: "https://developer.ericgitangu.com",
   resume: "https://resume.ericgitangu.com",
-  linkedin: "https://linkedin.com/in/ericgitangu",
+  linkedin: "https://www.linkedin.com/in/ericgitangu",
   github: "https://github.com/ericgitangu",
   unicorns: "https://unicorns.ericgitangu.com",
 };
@@ -54,32 +54,42 @@ function Tooltip({
   );
 }
 
+// Client-only without a mount effect: false during SSR and hydration, true
+// afterwards, with no extra render pass.
+const noopSubscribe = () => () => {};
+
 export function BusinessCardPanel() {
   const [isOpen, setIsOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  // The QR code and contact list render on first open, not on every page load.
+  const [hasOpened, setHasOpened] = useState(false);
+  const isClient = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false
+  );
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const handleClose = useCallback(() => setIsOpen(false), []);
+  const handleOpen = () => {
+    setHasOpened(true);
+    setIsOpen(true);
+  };
+  const handleClose = () => setIsOpen(false);
 
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleClose();
+      if (e.key === "Escape") setIsOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, handleClose]);
+  }, [isOpen]);
 
-  if (!mounted) return null;
+  if (!isClient) return null;
 
   return (
     <>
       {/* === DESKTOP: Vertical edge tab with rotated text === */}
       <button
-        onClick={() => setIsOpen(true)}
+        onClick={handleOpen}
         aria-label="Open virtual business card"
         className={`hidden md:flex fixed left-0 top-1/2 z-[60] flex-col items-center gap-2 px-2 py-4 rounded-r-xl bg-gradient-to-b from-blue-600 via-blue-500 to-purple-600 text-white shadow-xl shadow-blue-500/40 hover:shadow-blue-400/60 hover:px-3 transition-all duration-300 group/tab border border-blue-400/30 vcard-entrance ${
           isOpen ? "opacity-0 pointer-events-none" : ""
@@ -107,7 +117,7 @@ export function BusinessCardPanel() {
 
       {/* === MOBILE: Floating pill FAB at bottom-left === */}
       <button
-        onClick={() => setIsOpen(true)}
+        onClick={handleOpen}
         aria-label="Open virtual business card"
         className={`md:hidden fixed bottom-6 left-4 z-[60] flex items-center gap-2 pl-3 pr-4 py-2.5 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-xl shadow-blue-500/40 active:scale-95 transition-all duration-200 border border-blue-400/30 vcard-entrance ${
           isOpen ? "opacity-0 pointer-events-none scale-90" : ""
@@ -131,11 +141,18 @@ export function BusinessCardPanel() {
       )}
 
       {/* Panel */}
+      {/* inert while closed: off-screen links stay out of the tab order and
+          the accessibility tree. */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Virtual business card"
+        inert={!isOpen}
         className={`fixed top-0 left-0 z-[70] h-full transition-transform duration-300 ease-out ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
+        {hasOpened && (
         <div className="h-full w-[min(340px,85vw)] overflow-y-auto bg-gradient-to-b from-zinc-900 via-zinc-900 to-black border-r border-zinc-700/50 shadow-2xl shadow-black/50">
           {/* Header */}
           <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 bg-zinc-900/95 backdrop-blur-sm border-b border-zinc-800">
@@ -169,7 +186,7 @@ export function BusinessCardPanel() {
               <p className="text-xs text-blue-400 font-medium">
                 {contactData.title}
               </p>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-zinc-400">
                 {contactData.org} &middot; {contactData.orgRole}
               </p>
             </div>
@@ -179,7 +196,7 @@ export function BusinessCardPanel() {
 
             {/* Interactive links */}
             <div className="space-y-1.5">
-              <p className="text-[10px] text-zinc-500 uppercase tracking-wider font-medium px-1">
+              <p className="text-[10px] text-zinc-400 uppercase tracking-wider font-medium px-1">
                 Quick Actions
               </p>
 
@@ -196,7 +213,7 @@ export function BusinessCardPanel() {
                     <p className="text-sm text-zinc-200">
                       {contactData.cellPhone}
                     </p>
-                    <p className="text-[10px] text-zinc-500">Mobile</p>
+                    <p className="text-[10px] text-zinc-400">Mobile</p>
                   </div>
                 </a>
               </Tooltip>
@@ -214,7 +231,7 @@ export function BusinessCardPanel() {
                     <p className="text-sm text-zinc-200">
                       {contactData.workPhone}
                     </p>
-                    <p className="text-[10px] text-zinc-500">Work</p>
+                    <p className="text-[10px] text-zinc-400">Work</p>
                   </div>
                 </a>
               </Tooltip>
@@ -232,7 +249,7 @@ export function BusinessCardPanel() {
                     <p className="text-sm text-zinc-200 break-all">
                       {contactData.email}
                     </p>
-                    <p className="text-[10px] text-zinc-500">Email</p>
+                    <p className="text-[10px] text-zinc-400">Email</p>
                   </div>
                 </a>
               </Tooltip>
@@ -250,7 +267,7 @@ export function BusinessCardPanel() {
                   </span>
                   <div>
                     <p className="text-sm text-zinc-200">WhatsApp</p>
-                    <p className="text-[10px] text-zinc-500">Message me</p>
+                    <p className="text-[10px] text-zinc-400">Message me</p>
                   </div>
                 </a>
               </Tooltip>
@@ -261,7 +278,7 @@ export function BusinessCardPanel() {
 
             {/* Web links */}
             <div className="space-y-1.5">
-              <p className="text-[10px] text-zinc-500 uppercase tracking-wider font-medium px-1">
+              <p className="text-[10px] text-zinc-400 uppercase tracking-wider font-medium px-1">
                 Links
               </p>
 
@@ -331,7 +348,7 @@ export function BusinessCardPanel() {
 
             {/* QR Code section */}
             <div className="space-y-3">
-              <p className="text-[10px] text-zinc-500 uppercase tracking-wider font-medium px-1">
+              <p className="text-[10px] text-zinc-400 uppercase tracking-wider font-medium px-1">
                 Scan to Save Contact
               </p>
               <div className="flex justify-center">
@@ -342,10 +359,11 @@ export function BusinessCardPanel() {
                     level="M"
                     bgColor="#ffffff"
                     fgColor="#18181b"
+                    title="QR code that downloads Eric Gitangu's contact card"
                   />
                 </div>
               </div>
-              <p className="text-center text-[10px] text-zinc-600">
+              <p className="text-center text-[10px] text-zinc-400">
                 Scan QR to download vCard
               </p>
             </div>
@@ -361,11 +379,12 @@ export function BusinessCardPanel() {
             </a>
 
             {/* Footer note */}
-            <p className="text-center text-[9px] text-zinc-700 pb-4">
+            <p className="text-center text-[9px] text-zinc-400 pb-4">
               &quot;Code-blooded Software Engineer&quot;
             </p>
           </div>
         </div>
+        )}
       </div>
     </>
   );

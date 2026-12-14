@@ -59,9 +59,6 @@ const OPEN_LABEL: Record<SearchDocType, string> = {
 	post: "Read post",
 };
 
-// useLayoutEffect on the client (measure before paint), useEffect during SSR.
-const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
-
 const CHORDS = new Map(GO_TO.filter((g) => g.chord).map((g) => [g.chord as string, g]));
 const CHORD_WINDOW_MS = 1200;
 
@@ -306,7 +303,8 @@ export function CommandPalette() {
 
 	// The spotlight glides to the active row (CSS transition; none under
 	// prefers-reduced-motion).
-	useIsoLayoutEffect(() => {
+	// React 19 no longer warns about useLayoutEffect during SSR.
+	useLayoutEffect(() => {
 		const row = listInnerRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`);
 		if (!row) {
 			setSpot(null);

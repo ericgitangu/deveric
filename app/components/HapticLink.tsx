@@ -1,9 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import type { ComponentProps } from "react";
 import { useHapticSnackbar } from "@/context/HapticSnackbarContext";
 
-interface HapticLinkProps {
+// Extra anchor attributes (aria-label, title, rel...) pass straight through,
+// so icon-only links can carry an accessible name.
+interface HapticLinkProps
+  extends Omit<ComponentProps<"a">, "href" | "onClick" | "children"> {
   href: string;
   children: React.ReactNode;
   className?: string;
@@ -19,6 +23,7 @@ export function HapticLink({
   external = false,
   showToast = false,
   toastMessage,
+  ...rest
 }: HapticLinkProps) {
   const { triggerHaptic, showSnackbar } = useHapticSnackbar();
 
@@ -32,6 +37,7 @@ export function HapticLink({
   if (external) {
     return (
       <a
+        {...rest}
         href={href}
         target="_blank"
         rel="noopener noreferrer"
@@ -44,7 +50,7 @@ export function HapticLink({
   }
 
   return (
-    <Link href={href} className={className} onClick={handleClick}>
+    <Link {...rest} href={href} className={className} onClick={handleClick}>
       {children}
     </Link>
   );

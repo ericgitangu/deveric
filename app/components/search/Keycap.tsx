@@ -1,14 +1,18 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useSyncExternalStore } from "react";
 
-/** True on Apple platforms. Decided after mount so server and client HTML agree. */
+const noopSubscribe = () => () => {};
+
+/** True on Apple platforms. The server snapshot is true, so server and client
+ *  HTML agree; the client value applies right after hydration, with no
+ *  mount effect. */
 export function useIsMac(): boolean {
-	const [mac, setMac] = useState(true);
-	useEffect(() => {
-		setMac(/Mac|iPhone|iPad|iPod/.test(navigator.userAgent));
-	}, []);
-	return mac;
+	return useSyncExternalStore(
+		noopSubscribe,
+		() => /Mac|iPhone|iPad|iPod/.test(navigator.userAgent),
+		() => true,
+	);
 }
 
 /** One physical key: a darker bottom edge so it reads as a key, not a tag. */
