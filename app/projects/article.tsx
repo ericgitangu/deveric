@@ -1,9 +1,20 @@
-import type { Project } from "contentlayer/generated";
 import Link from "next/link";
-import { Eye, View } from "lucide-react";
+import { Eye } from "lucide-react";
+import { TechRow } from "./tech-row";
+
+/** What a card needs. A contentlayer Project fits, and so does the compact
+ * copy the filter bar receives, so one card serves both lists. */
+export type ProjectCardData = {
+	slug: string;
+	title: string;
+	description: string;
+	date?: string;
+	languages?: string[];
+	frameworks?: string[];
+};
 
 type Props = {
-	project: Project;
+	project: ProjectCardData;
 	views: number;
 };
 
@@ -34,6 +45,7 @@ export const Article: React.FC<Props> = ({ project, views }) => {
 				<p className="z-20 mt-4 text-sm  duration-1000 text-zinc-400 group-hover:text-zinc-200">
 					{project.description}
 				</p>
+				<TechRow languages={project.languages} frameworks={project.frameworks} className="mt-5" />
 			</article>
 		</Link>
 	);

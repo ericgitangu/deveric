@@ -58,6 +58,11 @@ export const Project = defineDocumentType(() => ({
 			type: "string",
 			required: false,
 		},
+		// Filter tags for /projects. Ids come from app/lib/projects/taxonomy.ts;
+		// the listing throws at build time on an unknown id.
+		languages: { type: "list", of: { type: "string" }, required: false },
+		frameworks: { type: "list", of: { type: "string" }, required: false },
+		architectures: { type: "list", of: { type: "string" }, required: false },
 	},
 	computedFields,
 }));

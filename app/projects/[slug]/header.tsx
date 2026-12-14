@@ -2,6 +2,8 @@
 import { ArrowLeft, Eye, Github, Twitter } from "lucide-react";
 import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
+import { TechIcon } from "@/components/TechIcon";
+import { GROUPS, facet, type Facet } from "@/lib/projects/taxonomy";
 
 type Props = {
 	project: {
@@ -9,6 +11,9 @@ type Props = {
 		title: string;
 		description: string;
 		repository?: string;
+		languages?: string[];
+		frameworks?: string[];
+		architectures?: string[];
 	};
 
 	views: number;
@@ -30,6 +35,14 @@ export const Header: React.FC<Props> = ({ project, views }) => {
 			href: project.url,
 		});
 	}
+	// Each tag opens the projects page filtered to it.
+	const tags = GROUPS.flatMap((g) =>
+		(project[g.field] ?? [])
+			.map((id) => facet(g.key, id))
+			.filter((f): f is Facet => Boolean(f))
+			.map((f) => ({ f, href: `/projects?${g.key}=${encodeURIComponent(f.id)}` })),
+	);
+
 	useEffect(() => {
 		if (!ref.current) return;
 		const observer = new IntersectionObserver(([entry]) =>
@@ -108,6 +121,22 @@ export const Header: React.FC<Props> = ({ project, views }) => {
 						<p className="mt-6 text-lg leading-8 text-zinc-300">
 							{project.description}
 						</p>
+						{tags.length > 0 ? (
+							<ul aria-label="Stack and architecture" className="flex flex-wrap justify-center gap-2 mt-8">
+								{tags.map(({ f, href }) => (
+									<li key={`${f.group}:${f.id}`}>
+										<Link
+											href={href}
+											title={`More ${f.name} projects`}
+											className="inline-flex items-center gap-1.5 h-8 px-3 text-sm rounded-full border border-zinc-700 bg-zinc-900/60 text-zinc-300 duration-150 hover:border-zinc-400 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
+										>
+											<TechIcon facet={f} size={f.group === "arch" ? 18 : 16} />
+											{f.name}
+										</Link>
+									</li>
+								))}
+							</ul>
+						) : null}
 					</div>
 
 					<div className="mx-auto mt-10 max-w-2xl lg:mx-0 lg:max-w-none">

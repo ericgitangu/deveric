@@ -7,7 +7,8 @@
     "build": "node scripts/fetch-search-model.mjs && next build && node scripts/search-ingest-build.mjs",
     "start": "next start",
     "fmt": "pnpm rome check . --apply-suggested && pnpm rome format . --write",
-    "search:ingest": "node scripts/search-ingest.mjs"
+    "search:ingest": "node scripts/search-ingest.mjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

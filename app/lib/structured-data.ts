@@ -130,6 +130,8 @@ export function projectSchema(p: {
   description: string;
   date?: string;
   technologies?: string[];
+  /** Frameworks and architecture, as schema.org keywords. */
+  keywords?: string[];
   repository?: string;
   demo?: string;
 }) {
@@ -144,7 +146,8 @@ export function projectSchema(p: {
     author: PERSON,
     creator: PERSON,
     dateCreated: p.date,
-    programmingLanguage: p.technologies,
+    programmingLanguage: p.technologies?.length ? p.technologies : undefined,
+    keywords: p.keywords?.length ? p.keywords.join(", ") : undefined,
     isPartOf: {
       "@type": "WebSite",
       name: "Eric Gitangu — developer.ericgitangu.com",

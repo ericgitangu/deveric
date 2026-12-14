@@ -9,13 +9,16 @@ import { redis, redisConfigured } from "@/lib/redis";
 import { Eye } from "lucide-react";
 import { jsonLdScript, projectListSchema } from "@/lib/structured-data";
 import { Pagination } from "@/components/Pagination";
-import { ListSearch } from "@/components/search/ListSearch";
+import { assertKnownTags, projectTagKeys } from "@/lib/projects/taxonomy";
 import { PROJECTS_PAGE_SIZE, pageCount, pageSlice } from "@/lib/pagination";
 import { projectDisplayOrder } from "./order";
+import { ProjectFilters, type FilterProject } from "./filters";
+import { TechRow } from "./tech-row";
 
 // Page 1 keeps the original layout (featured card, two highlights, then the
 // three-column grid); later pages are the grid alone. Both sit inside
-// ListSearch, so a query searches every project, not just this page.
+// ProjectFilters (which wraps ListSearch), so a query or a tag filter covers
+// every project, not just this page.
 export async function ProjectsListing({ page }: { page: number }) {
 	// No Upstash credentials at all (a local or preview build without the
 	// env vars): render zero views instead of failing the build. When Redis
@@ -31,7 +34,19 @@ export async function ProjectsListing({ page }: { page: number }) {
 				return acc;
 		  }, {} as Record<string, number>);
 
+	assertKnownTags(allProjects);
 	const displayOrder = projectDisplayOrder();
+	// The compact copy the filters need to draw any project's card.
+	const filterable: FilterProject[] = displayOrder.map((p) => ({
+		slug: p.slug,
+		title: p.title,
+		description: p.description,
+		date: p.date,
+		languages: p.languages,
+		frameworks: p.frameworks,
+		views: views[p.slug] ?? 0,
+		tags: projectTagKeys(p),
+	}));
 	const count = pageCount(displayOrder.length, PROJECTS_PAGE_SIZE);
 	const pageItems = pageSlice(displayOrder, page, PROJECTS_PAGE_SIZE);
 	const [featured, top2, top3, ...sorted] = pageItems;
@@ -83,7 +98,7 @@ export async function ProjectsListing({ page }: { page: number }) {
 				)}
 			</main>
 			<div className="relative z-10 px-6 mx-auto max-w-7xl lg:px-8 animate-fade-in">
-				<ListSearch scope="project" noun="projects" total={displayOrder.length}>
+				<ProjectFilters projects={filterable}>
 					<div className="space-y-8 md:space-y-16">
 						{page === 1 && featured ? (
 							<>
@@ -120,6 +135,11 @@ export async function ProjectsListing({ page }: { page: number }) {
 												<p className="mt-4 leading-8 duration-150 text-zinc-400 group-hover:text-zinc-300">
 													{featured.description}
 												</p>
+												<TechRow
+													languages={featured.languages}
+													frameworks={featured.frameworks}
+													className="mt-6 lg:mb-10"
+												/>
 												<div className="absolute bottom-4 md:bottom-8">
 													<p className="text-zinc-200 hover:text-zinc-50 hidden lg:block">
 														Read more <span aria-hidden="true">&rarr;</span>
@@ -153,7 +173,7 @@ export async function ProjectsListing({ page }: { page: number }) {
 							nextLabel="Next"
 						/>
 					</div>
-				</ListSearch>
+				</ProjectFilters>
 			</div>
 		</div>
 	);

@@ -12,6 +12,7 @@ import {
 	jsonLdScript,
 	projectSchema,
 } from "@/lib/structured-data";
+import { facet } from "@/lib/projects/taxonomy";
 
 // ISR: prerender every project at build and regenerate at most once a minute,
 // so the view count is up to 60s stale. `force-static` is what makes
@@ -101,6 +102,11 @@ export default async function PostPage({ params }: Props) {
 							title: project.title,
 							description: project.description,
 							date: project.date,
+							technologies: (project.languages ?? []).map((id) => facet("lang", id)?.name ?? id),
+							keywords: [
+								...(project.frameworks ?? []).map((id) => facet("fw", id)?.name ?? id),
+								...(project.architectures ?? []).map((id) => facet("arch", id)?.name ?? id),
+							],
 							repository: project.repository
 								? `https://github.com/${project.repository}`
 								: undefined,
