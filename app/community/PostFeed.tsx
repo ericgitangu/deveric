@@ -19,7 +19,7 @@ export type FeedPost = {
 	title: string;
 	date: string;
 	dateLabel: string;
-	elsewhere: { reactions: number; comments: number } | null;
+	elsewhere: { reactions: number; comments: number; on?: string[] } | null;
 };
 
 const PAGE = 5;
@@ -62,7 +62,8 @@ export function PostFeed({ posts }: { posts: FeedPost[] }) {
 								{post.elsewhere && post.elsewhere.reactions + post.elsewhere.comments > 0 ? (
 									<span className={styles.elsewhere}>
 										<MessageSquare aria-hidden="true" />
-										{post.elsewhere.reactions} reactions, {post.elsewhere.comments} comments on DEV and Hashnode
+										{post.elsewhere.reactions} reactions, {post.elsewhere.comments} comments on{" "}
+										{post.elsewhere.on?.length ? post.elsewhere.on.join(" and ") : "DEV and Hashnode"}
 									</span>
 								) : null}
 							</span>
