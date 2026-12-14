@@ -141,12 +141,19 @@ function FilterBar({
 	const n = selectedCount(sel);
 	const panelId = `${baseId}-panel`;
 	const openGroup = GROUPS.find((g) => g.key === open);
+	// Options that match nothing go last. Picking within a panel never changes
+	// that panel's own counts, so nothing moves under the pointer.
 	const facets = openGroup
-		? FACETS.filter((f) => f.group === openGroup.key && present.has(`${f.group}:${f.id}`)).sort(
-				(a, b) =>
-					(present.get(`${b.group}:${b.id}`) ?? 0) - (present.get(`${a.group}:${a.id}`) ?? 0) ||
-					order(a.group, a.id) - order(b.group, b.id),
-			)
+		? FACETS.filter((f) => f.group === openGroup.key && present.has(`${f.group}:${f.id}`)).sort((a, b) => {
+				const ka = `${a.group}:${a.id}`;
+				const kb = `${b.group}:${b.id}`;
+				const live = (f: Facet, k: string) => (counts.get(k) || sel[f.group].includes(f.id) ? 0 : 1);
+				return (
+					live(a, ka) - live(b, kb) ||
+					(present.get(kb) ?? 0) - (present.get(ka) ?? 0) ||
+					order(a.group, a.id) - order(b.group, b.id)
+				);
+			})
 		: [];
 
 	return (
