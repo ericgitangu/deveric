@@ -33,6 +33,8 @@ const K = {
 	inviteLock: "community:invite-lock",
 	reactions: (slug: string) => `community:react:${slug}`,
 	once: (h: string) => `community:react-once:${h}`,
+	who: (slug: string, kind: string) => `community:react-who:${slug}:${kind}`,
+	readers: (slug: string) => `community:readers:${slug}`,
 	burst: (h: string) => `community:react-burst:${h}`,
 };
 
@@ -250,47 +252,119 @@ function counts(h: Record<string, unknown> | null): ReactionCounts {
 	return out;
 }
 
-export async function getReactions(slugs: string[]): Promise<Record<string, ReactionCounts>> {
-	const out: Record<string, ReactionCounts> = {};
-	for (const s of slugs) out[s] = { ...EMPTY };
+export type ReactionsView = {
+	counts: Record<string, ReactionCounts>;
+	/** Which kinds this visitor has already given, per slug. */
+	mine: Record<string, ReactionKind[]>;
+};
+
+export async function getReactions(slugs: string[], visitorKey?: string): Promise<ReactionsView> {
+	const out: ReactionsView = { counts: {}, mine: {} };
+	for (const s of slugs) {
+		out.counts[s] = { ...EMPTY };
+		out.mine[s] = [];
+	}
 	if (!slugs.length) return out;
+	const who = visitorKey ? visitorHash([visitorKey]) : null;
 	const rows = await safe(async () => {
 		const p = redis.pipeline();
-		for (const s of slugs) p.hgetall(K.reactions(s));
-		return p.exec<(Record<string, unknown> | null)[]>();
+		for (const s of slugs) {
+			p.hgetall(K.reactions(s));
+			if (who) for (const k of REACTION_KINDS) p.sismember(K.who(s, k), who);
+		}
+		return p.exec<unknown[]>();
 	});
-	rows?.forEach((row, i) => {
-		out[slugs[i]] = counts(row);
+	if (!rows) return out;
+	const step = who ? 1 + REACTION_KINDS.length : 1;
+	slugs.forEach((slug, i) => {
+		const at = i * step;
+		out.counts[slug] = counts(rows[at] as Record<string, unknown> | null);
+		if (who) out.mine[slug] = REACTION_KINDS.filter((_, j) => Number(rows[at + 1 + j]) === 1);
 	});
 	return out;
 }
 
 function visitorHash(parts: string[]): string {
-	// Salted with a server-only value and the day, so the keys can't be
-	// reversed into an address and they all expire within a day.
+	// Salted with a server-only value, so a stored key can't be turned back
+	// into the visitor id or a network address.
 	const salt = (process.env.COMMUNITY_SALT ?? process.env.UPSTASH_REDIS_REST_TOKEN ?? "").trim();
 	return createHash("sha256").update([salt, ...parts].join("|")).digest("hex").slice(0, 32);
 }
 
 export type ReactResult =
-	| { ok: true; counts: ReactionCounts; counted: boolean }
+	| { ok: true; counts: ReactionCounts; counted: boolean; mine: ReactionKind[] }
 	| { ok: false; reason: "rate_limited" | "unavailable" };
 
-/** One reaction of each kind per post per visitor per day; 30 a minute at most. */
-export async function react(slug: string, kind: ReactionKind, visitor: string): Promise<ReactResult> {
+/**
+ * One reaction of each kind per post per visitor, for good. The visitor is
+ * the anonymous id in their cookie; the network address is only used for the
+ * 30-a-minute limit and, for one day after this change, to skip visitors who
+ * already reacted under the old once-a-day rule.
+ */
+export async function react(
+	slug: string,
+	kind: ReactionKind,
+	visitorKey: string,
+	address: string,
+): Promise<ReactResult> {
 	if (!redisConfigured()) return { ok: false, reason: "unavailable" };
 	const day = new Date().toISOString().slice(0, 10);
 	const minute = Math.floor(Date.now() / 60_000);
-	const burstKey = K.burst(visitorHash([visitor, String(minute)]));
-	const onceKey = K.once(visitorHash([visitor, slug, kind, day]));
+	const burstKey = K.burst(visitorHash([address, String(minute)]));
+	const legacyKey = K.once(visitorHash([address, slug, kind, day]));
+	const who = visitorHash([visitorKey]);
 	const result = await safe(async (): Promise<ReactResult> => {
 		const burst = await redis.incr(burstKey);
 		if (burst === 1) await redis.expire(burstKey, 60);
 		if (burst > 30) return { ok: false, reason: "rate_limited" };
-		const first = await redis.set(onceKey, "1", { nx: true, ex: 86_400 });
-		if (first) await redis.hincrby(K.reactions(slug), kind, 1);
-		const h = await redis.hgetall<Record<string, unknown>>(K.reactions(slug));
-		return { ok: true, counts: counts(h), counted: !!first };
+		const added = await redis.sadd(K.who(slug, kind), who);
+		const legacy = added ? await redis.exists(legacyKey) : 1;
+		const counted = added === 1 && legacy === 0;
+		if (counted) await redis.hincrby(K.reactions(slug), kind, 1);
+		const p = redis.pipeline();
+		p.hgetall(K.reactions(slug));
+		for (const k of REACTION_KINDS) p.sismember(K.who(slug, k), who);
+		const [h, ...flags] = await p.exec<unknown[]>();
+		return {
+			ok: true,
+			counts: counts(h as Record<string, unknown> | null),
+			counted,
+			mine: REACTION_KINDS.filter((_, j) => Number(flags[j]) === 1),
+		};
 	});
 	return result ?? { ok: false, reason: "unavailable" };
+}
+
+// ---- Readers ------------------------------------------------------------
+
+/**
+ * Unique readers per post, kept as a HyperLogLog: Redis stores a fixed-size
+ * sketch, not the visitors, so the count can't be turned back into who read.
+ * Accurate to about 1% at these sizes.
+ */
+// This client version has no PFADD/PFCOUNT helpers, so they run as Lua.
+const PF_ADD_COUNT = "redis.call('PFADD', KEYS[1], ARGV[1]) return redis.call('PFCOUNT', KEYS[1])";
+const PF_COUNT_EACH =
+	"local out = {} for i, k in ipairs(KEYS) do out[i] = redis.call('PFCOUNT', k) end return out";
+
+export async function countReader(slug: string, visitorKey: string): Promise<number | null> {
+	return safe(async () => {
+		const n = await redis.eval<[string], number>(PF_ADD_COUNT, [K.readers(slug)], [
+			visitorHash(["reader", visitorKey]),
+		]);
+		return Number(n) || 0;
+	});
+}
+
+export async function getReaders(slugs: string[]): Promise<Record<string, number>> {
+	const out: Record<string, number> = {};
+	for (const s of slugs) out[s] = 0;
+	if (!slugs.length) return out;
+	const rows = await safe(() =>
+		redis.eval<[], number[]>(PF_COUNT_EACH, slugs.map(K.readers), []),
+	);
+	rows?.forEach((n, i) => {
+		out[slugs[i]] = Number(n) || 0;
+	});
+	return out;
 }
