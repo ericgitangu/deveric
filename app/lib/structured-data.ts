@@ -2,6 +2,8 @@
 // CreativeWork. Each page injects the schemas relevant to its content type so
 // Google can render rich-result entries (sitelinks, breadcrumbs, person card).
 
+import { DISCORD_INVITE } from "../data/community";
+
 const PERSON = {
   "@context": "https://schema.org",
   "@type": "Person",
@@ -236,6 +238,7 @@ export function communityPageSchema({ description }: { description: string }) {
       "@type": "Organization",
       name: "Deveric Engineering",
       url: "https://developer.ericgitangu.com/community",
+      sameAs: [DISCORD_INVITE],
       founder: PERSON,
     },
   };

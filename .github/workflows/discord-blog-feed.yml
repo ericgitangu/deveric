@@ -1,0 +1,62 @@
+# Posts each newly published blog post to the #blogs channel of the
+# Deveric Engineering Discord server, once the production deployment that
+# adds it is live (so Discord's link preview has a page to read).
+# Needs the repository secret DISCORD_BLOG_WEBHOOK_URL (a webhook on #blogs).
+# Without it the job does nothing.
+name: Discord blog feed
+
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-blog-feed
+  cancel-in-progress: false
+
+jobs:
+  announce:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Production – deveric-io')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Post new posts to #blogs
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_BLOG_WEBHOOK_URL }}
+          SITE: https://developer.ericgitangu.com
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "DISCORD_BLOG_WEBHOOK_URL is not set, skipping."
+            exit 0
+          fi
+          git diff --name-only --diff-filter=A HEAD^ HEAD -- 'content/blog/*.mdx' > added.txt || true
+          if [ ! -s added.txt ]; then
+            echo "No new blog posts in this deployment."
+            exit 0
+          fi
+          while read -r file; do
+            front=$(awk 'NR==1 && /^---/ {on=1; next} on && /^---/ {exit} on {print}' "$file")
+            echo "$front" | grep -qE '^published:[[:space:]]*true' || { echo "Skipping unpublished $file"; continue; }
+            field() { echo "$front" | sed -nE "s/^$1:[[:space:]]*\"?(.*[^\"])\"?[[:space:]]*\$/\1/p" | head -1; }
+            title=$(field title | sed -E 's/[[:space:]]*\|[[:space:]]*Eric Gitangu$//')
+            description=$(field description)
+            slug=$(basename "$file" .mdx)
+            url="$SITE/blog/$slug?utm_source=discord&utm_medium=community&utm_campaign=blog-feed"
+            # allowed_mentions with an empty parse list keeps @everyone, @here
+            # and role pings in a post from notifying anyone.
+            jq -n --arg title "$title" --arg desc "$description" --arg url "$url" '{
+              content: "New on the blog: **\($title)**\n\($desc)\n\($url)",
+              allowed_mentions: { parse: [] }
+            }' > payload.json
+            curl -fsS -X POST -H 'content-type: application/json' --data @payload.json "$WEBHOOK" > /dev/null
+            echo "Posted $slug"
+          done < added.txt
