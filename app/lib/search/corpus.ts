@@ -2,6 +2,12 @@ import GithubSlugger from "github-slugger";
 import { allProjects } from "contentlayer/generated";
 import { publishedPosts } from "@/blog/posts";
 import { projectArchitectureNames, projectTechNames } from "@/lib/projects/taxonomy";
+import { bioData, education, experience, skillAreas } from "@/about/data";
+import { certifications } from "@/certifications/data";
+import { channels } from "@/data/channels";
+import { COMMUNITY_NAME } from "@/data/community";
+import { privacyPolicy } from "@/privacy/content";
+import { termsOfService } from "@/terms/content";
 import type { SearchDoc, SearchSection } from "./types";
 
 // Builds the searchable corpus from the same sources the pages render from:
@@ -61,7 +67,8 @@ const STATIC_PAGES: Omit<SearchDoc, "id" | "type" | "sections" | "date" | "tags"
 		slug: "contact",
 		url: "/contact",
 		title: "Contact",
-		description: "Email, LinkedIn, GitHub and X/Twitter.",
+		description:
+			"Email, WhatsApp, LinkedIn, GitHub, X/Twitter, dev.to, Hashnode, Reddit, Quora and the Deveric Engineering Discord server.",
 	},
 	{
 		slug: "fun",
@@ -69,7 +76,89 @@ const STATIC_PAGES: Omit<SearchDoc, "id" | "type" | "sections" | "date" | "tags"
 		title: "Fun",
 		description: "A playable snake game and side experiments.",
 	},
+	{
+		slug: "privacy",
+		url: "/privacy",
+		title: "Privacy policy",
+		description:
+			"What developer.ericgitangu.com and the Deveric Engineering Discord bot collect, why, and how long it is kept.",
+	},
+	{
+		slug: "terms",
+		url: "/terms",
+		title: "Terms of service",
+		description: "Terms for using developer.ericgitangu.com and the Deveric Engineering Discord bot.",
+	},
 ];
+
+const section = (heading: string | null, ...parts: (string | undefined)[]): SearchSection => ({
+	heading,
+	anchor: null,
+	text: parts.filter(Boolean).join(" "),
+});
+
+/**
+ * The words each fixed page shows, from the same data the page renders, so a
+ * search for an employer, a skill, a certification or a social profile finds
+ * the page that has it. Pages with no entry here are searched by title and
+ * description only.
+ */
+function pageSections(slug: string): SearchSection[] {
+	switch (slug) {
+		case "home":
+			return [
+				section(null, bioData.summary, bioData.background.join(", ") + ".", bioData.passions.join(", ") + "."),
+			];
+		case "about":
+			return [
+				section(null, bioData.title, bioData.summary),
+				...experience.map((r) =>
+					section(`${r.title}, ${r.company}`, `${r.period}, ${r.location}.`, r.summary, r.highlights.join(" ")),
+				),
+				section(
+					"Education",
+					`${education.degree}, ${education.school}, ${education.period}.`,
+					education.honors.map((h) => h.label).join(", ") + ".",
+				),
+				...skillAreas.map((a) =>
+					section(
+						a.title,
+						a.description,
+						a.highlights.join(" "),
+						a.technologies.map((t) => t.name).join(", ") + ".",
+					),
+				),
+			];
+		case "certifications":
+			return certifications.map((c) => section(c.name, `${c.authority}, ${c.domain}, ${c.date}.`));
+		case "contact":
+			return channels.map((c) => section(c.name, c.handle));
+		case "community":
+			return [
+				section(
+					null,
+					`Join ${COMMUNITY_NAME}, Eric Gitangu's Discord server for software engineers: project case studies, every engineering write-up from the blog, and the conversations around them.`,
+					"Projects are shared as they ship, and you can ask about any of them. Live member, DEV and Hashnode numbers.",
+				),
+			];
+		case "journal":
+			return [
+				section(
+					"Reflekt",
+					"A modern, AI-powered journaling application with a Next.js frontend and serverless Rust microservices on AWS.",
+					"AI-powered insights with sentiment analysis and reflective questions. Gamification with points, levels, achievements and streaks. Interactive analytics with mood trends and writing patterns.",
+				),
+			];
+		case "fun":
+			return [section(null, "Play snake in the browser, with the keyboard or by swiping.")];
+		case "privacy":
+			return [section(null, privacyPolicy.intro), ...privacyPolicy.sections.map((x) => section(x.heading, ...x.body))];
+		case "terms":
+			return [section(null, termsOfService.intro), ...termsOfService.sections.map((x) => section(x.heading, ...x.body))];
+		default:
+			return [];
+	}
+}
 
 /**
  * MDX source → plain-text sections split on headings. Code fences are
@@ -163,7 +252,7 @@ export function buildSearchDocs(): SearchDoc[] {
 		type: "page" as const,
 		date: null,
 		tags: [],
-		sections: [],
+		sections: pageSections(p.slug),
 	}));
 
 	return [...pages, ...projects, ...posts];
