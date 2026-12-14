@@ -1,0 +1,82 @@
+---
+published: true
+title: "Audit before you write, fail closed: the shape of a safe admin action | Eric Gitangu"
+description: "Eric Gitangu on a durable pattern for any state-changing admin endpoint: authorize and validate before you mutate, record intent in an append-only audit, fail closed when you cannot account for the change, and never report a write that did not land."
+date: "2026-12-14"
+tags: ["Eric Gitangu", "security", "api design", "audit logging", "backend"]
+---
+
+I'm Eric Gitangu. This is about a shape I reach for whenever an endpoint changes state — an admin toggling a permission, resetting a credential, approving an account, flipping a flag. None of it is new; the pattern is older than any framework I've used. But it's easy to get subtly wrong, and the wrong version looks fine in the happy path.
+
+This is a pattern post, not a war story. No system in particular.
+
+## The endpoint that bites
+
+Read endpoints are forgiving. The worst case is that you show something you shouldn't — bad, but recoverable. A write endpoint is different: once state changes, the damage is done and the only question left is whether you can tell what happened. The dangerous admin endpoint is the one that mutates.
+
+Three ways I see the shape go wrong, all of which pass happy-path tests:
+
+- **Mutate, then check.** The handler starts the change and validates or authorizes partway through. Now a refusal has to undo work, and "undo" is its own source of bugs.
+- **Write, then audit — and the audit can fail quietly.** The change lands, the audit insert throws, the error is swallowed, and you have a state change nobody can account for. The happy path logged fine, so nobody noticed.
+- **Report success for a write that didn't land.** The code assumed the store applied the change because nothing threw, and returned 200. The row never moved.
+
+## The shape I reach for
+
+Four rules, in order.
+
+**1. Authorize and validate completely, before any mutation.** This is just complete mediation — the old Saltzer–Schroeder principle: every access is checked, and the check comes first. Nothing about the world should change until you've decided the action is allowed and the inputs are good. If you can't decide yet, you haven't earned the right to write.
+
+**2. Record intent in an append-only audit, as part of the write — not after it as an afterthought.** Before, or atomically with, the mutation, write down who is doing what to which thing. Append-only, so a row is never edited or deleted, only added. A change and its record should live or die together.
+
+**3. Fail closed.** If authorization is indeterminate, refuse. If the audit can't be written, refuse. An action you can't account for is an action you shouldn't take. "I couldn't decide" is not "allow" — it's "deny", logged differently.
+
+**4. Never report success for a write that didn't land.** Use the store's own confirmation — rows affected, a conditional update that reports whether it matched, a read-back. The absence of an exception is not proof the change happened.
+
+The whole shape in a few lines, generic on purpose:
+
+```ts
+type Decision = { allow: true } | { allow: false; reason: string };
+
+async function applyAdminAction(ctx: Ctx, action: AdminAction): Promise<Result> {
+  // 1. Authorize + validate, before anything changes.
+  const decision = authorize(ctx.actor, action);
+  if (!decision.allow) return refuse(decision.reason);      // denied
+
+  const invalid = validate(action);
+  if (invalid) return refuse(invalid);                      // bad input
+
+  // 2 + 3. Record intent first; if we can't account for it, we don't do it.
+  let auditId: string;
+  try {
+    auditId = await audit.recordIntent(ctx.actor, action);  // append-only
+  } catch {
+    return refuse("audit_unavailable");                     // fail closed
+  }
+
+  // 4. Mutate, and trust only the store's confirmation.
+  const matched = await store.apply(action);                // rows actually changed
+  await audit.recordOutcome(auditId, matched ? "applied" : "no_change");
+
+  return matched ? ok() : refuse("precondition_failed");
+}
+```
+
+Notice what's *not* there: no "it probably worked", no catch that logs-and-continues, no path where the state changes but the audit doesn't.
+
+## Audit before, or audit after?
+
+This is the one real design argument in the pattern. Audit only *after* the write, and a process that dies mid-write leaves a change with no trail. Audit only *before*, and a crash after the audit but before the write leaves a record of something that never happened. Neither is free.
+
+What I like is both halves, cheaply: a record of **intent** before the write, and a record of **outcome** after — two append-only facts, or one row updated once with the result. The intent row means a mid-write crash still leaves a "someone tried to do X" trail to reconcile against the actual state. The outcome row lets you tell "tried and succeeded" from "tried and the precondition failed". When you reconcile later, an intent with no matching outcome is exactly the set worth investigating.
+
+## Deny vs. couldn't-decide
+
+Rule 3 hides a distinction worth keeping. "Denied" and "couldn't decide" both refuse the request, but they're different events. A clean denial is a normal outcome of authorization, barely worth a line. An indeterminate decision — the permission service timed out, the audit store was unreachable — is a *failure*, and it's the one you want an alert on, because it means your safe default (refuse) is now carrying load it wasn't meant to carry. Fold them both into one "403" in the logs and you lose the signal that something upstream is down.
+
+## The honest cost
+
+This isn't free. Your audit store now has to be about as available as your write path — if it isn't, you've coupled the thing you can always do (refuse) to the thing that sometimes breaks, and a flaky audit store becomes an outage. Append-only data grows and needs a retention story. And none of this replaces designing your authorization model; it just makes sure the model is consulted first and the result is recorded.
+
+But the trade is a good one. Every state change ends up with a who, a what, a when, and an outcome — and the endpoints that mutate your most important state become the ones you can reason about after the fact, instead of the ones you hope were fine.
+
+That's the whole pattern: decide before you touch anything, write down that you touched it as part of touching it, refuse anything you can't account for, and believe only what the store confirms.
