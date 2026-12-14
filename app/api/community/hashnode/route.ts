@@ -29,9 +29,10 @@ function valid(header: string | null, text: string, payload: unknown, secret: st
 
 	if (h.toLowerCase().startsWith("sha256=")) {
 		const sig = h.slice("sha256=".length).trim();
-		if (same(sig, hmac(secret, text))) return true;
-		// Some senders sign the re-serialised JSON rather than the raw bytes.
-		return payload !== undefined && same(sig, hmac(secret, JSON.stringify(payload)));
+		// The dashboard shows the secret as "whsec_..."; try it with and without the prefix.
+		const keys = secret.startsWith("whsec_") ? [secret, secret.slice(6)] : [secret];
+		const bodies = payload === undefined ? [text] : [text, JSON.stringify(payload)];
+		return keys.some((k) => bodies.some((b) => same(sig, hmac(k, b))));
 	}
 
 	const parts = Object.fromEntries(
