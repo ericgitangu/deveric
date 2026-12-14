@@ -83,13 +83,14 @@ function pick<T>(
 	return { status: "unavailable", readAt: null, data: null };
 }
 
-function bySlug(...platforms: (PlatformStats | null)[]) {
+function bySlug(platforms: Record<string, PlatformStats | null>) {
 	const out: CommunitySnapshot["bySlug"] = {};
-	for (const p of platforms) {
+	for (const [name, p] of Object.entries(platforms)) {
 		for (const [slug, v] of Object.entries(p?.bySlug ?? {})) {
-			const row = (out[slug] ??= { reactions: 0, comments: 0 });
+			const row = (out[slug] ??= { reactions: 0, comments: 0, on: [] });
 			row.reactions += v.reactions;
 			row.comments += v.comments;
+			if (v.reactions + v.comments > 0) row.on?.push(name);
 		}
 	}
 	return out;
@@ -156,7 +157,7 @@ async function build(): Promise<CommunitySnapshot> {
 		bySlug: {},
 		builtAt: now,
 	};
-	snapshot.bySlug = bySlug(snapshot.devto.data, snapshot.hashnode.data);
+	snapshot.bySlug = bySlug({ DEV: snapshot.devto.data, Hashnode: snapshot.hashnode.data });
 
 	const nextLast: LastGood = { ...last };
 	if (discordR.status === "fulfilled") nextLast.discord = { readAt: now, data: discordR.value };
@@ -194,7 +195,7 @@ export async function getSnapshot(): Promise<CommunitySnapshot> {
 				activity: asCached(last.activity),
 				devto,
 				hashnode,
-				bySlug: bySlug(devto.data, hashnode.data),
+				bySlug: bySlug({ DEV: devto.data, Hashnode: hashnode.data }),
 				builtAt: new Date().toISOString(),
 			};
 		}

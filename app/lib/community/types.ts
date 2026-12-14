@@ -59,8 +59,11 @@ export type CommunitySnapshot = {
 	activity: Sourced<DiscordActivity>;
 	devto: Sourced<PlatformStats>;
 	hashnode: Sourced<PlatformStats>;
-	/** Per-slug reaction and comment totals across DEV and Hashnode. */
-	bySlug: Record<string, { reactions: number; comments: number }>;
+	/**
+	 * Per-slug reaction and comment totals across DEV and Hashnode. `on` names
+	 * the sites that gave a non-zero number, so a label can credit only them.
+	 */
+	bySlug: Record<string, { reactions: number; comments: number; on?: string[] }>;
 	builtAt: string;
 };
 
