@@ -20,7 +20,7 @@ export default function Privacy() {
 					body: [
 						"Page views and load speed are measured with Vercel Web Analytics and Speed Insights. They use no cookies and report aggregate numbers, not who you are.",
 						"When you read a post or react to one, your browser gets a cookie named dv_vid holding a random id. It isn't tied to your name, account or device, and it is used only to count each reader once and to keep one reaction of each kind per post per person. It lasts a year; clearing your cookies removes it.",
-						"The site stores a one-way, salted hash of that id next to the reactions you gave, so everyone sees the same totals and your reactions stay pressed when you come back. Tapping a pressed reaction again removes it and the hash beside it. Reader counts are kept as a HyperLogLog, a fixed-size sketch that counts visitors without storing who they are. Your network address is used only to limit reactions to 30 a minute, through a hash that expires after a minute.",
+						"The site stores a one-way, salted hash of that id next to the reactions you gave, so everyone sees the same totals and your reactions stay pressed when you come back. Tapping a pressed reaction again removes it and the hash beside it. Reader counts are kept as a HyperLogLog, a fixed-size sketch that counts visitors without storing who they are. While a post is open, the page checks in every 30 seconds so it can show how many people are reading now; for that, the hashed id sits in a short list that drops it about a minute after you leave and is deleted entirely five minutes after the last reader goes. Your network address is used only to limit reactions to 30 a minute, through a hash that expires after a minute.",
 					],
 				},
 				{

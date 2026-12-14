@@ -1,13 +1,15 @@
 "use client";
 
-import { Brain, ChevronLeft, ChevronRight, Eye, Flame, MessageSquare, ThumbsUp } from "lucide-react";
+import { Brain, ChevronLeft, ChevronRight, Flame, MessageSquare, ThumbsUp } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { REACTION_KINDS, type ReactionKind } from "@/lib/community/types";
 import contact from "../contact/contact.module.css";
 import styles from "./community.module.css";
+import { ReaderBadge } from "./ReaderBadge";
 import { REACTION_LABELS as LABELS, useReactions } from "./useReactions";
+import { useReaderStats } from "./useReaderStats";
 
 // The #blogs feed: every write-up, five to a page. Page one is server-rendered
 // so its links are in the HTML; paging happens in the browser. Visitors can
@@ -31,17 +33,7 @@ export function PostFeed({ posts }: { posts: FeedPost[] }) {
 	const [page, setPage] = useState(1);
 	const visible = posts.slice((page - 1) * PAGE, page * PAGE);
 	const { counts, mine, react: onReact } = useReactions(visible.map((p) => p.slug));
-	const [readers, setReaders] = useState<Record<string, number>>({});
-
-	useEffect(() => {
-		const ctrl = new AbortController();
-		fetch(`/api/community/readers?slugs=${visible.map((p) => p.slug).join(",")}`, { signal: ctrl.signal })
-			.then((r) => (r.ok ? r.json() : null))
-			.then((b) => b?.readers && setReaders((c) => ({ ...c, ...b.readers })))
-			.catch(() => {});
-		return () => ctrl.abort();
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [page]);
+	const { posts: readers } = useReaderStats(visible.map((p) => p.slug));
 
 	return (
 		<>
@@ -54,12 +46,7 @@ export function PostFeed({ posts }: { posts: FeedPost[] }) {
 								<time className={contact.handle} dateTime={post.date}>
 									{post.dateLabel}
 								</time>
-								{readers[post.slug] ? (
-									<span className={styles.elsewhere}>
-										<Eye aria-hidden="true" />
-										{readers[post.slug]} {readers[post.slug] === 1 ? "reader" : "readers"}
-									</span>
-								) : null}
+								<ReaderBadge stats={readers[post.slug]} className={styles.elsewhere} />
 								{post.elsewhere && post.elsewhere.reactions + post.elsewhere.comments > 0 ? (
 									<span className={styles.elsewhere}>
 										<MessageSquare aria-hidden="true" />

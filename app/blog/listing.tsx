@@ -12,6 +12,7 @@ import {
 	jsonLdScript,
 } from "@/lib/structured-data";
 import { displayTitle } from "@/lib/seo";
+import { BlogReaders, BlogTotals, CardReaders } from "./BlogReaders";
 import { formatDate, postPageCount, publishedPosts } from "./posts";
 
 // The blog index, one page at a time (newest first). The list sits inside
@@ -53,17 +54,19 @@ export function BlogListing({ page }: { page: number }) {
 					<span className="sr-only">Engineering </span>Blog
 				</h1>
 				<div className="hidden w-screen h-px mb-12 animate-glow md:block animate-fade-right bg-gradient-to-r from-zinc-300/0 via-zinc-300/50 to-zinc-300/0" />
+				<BlogReaders slugs={posts.map((p) => p.slug)}>
 				{page === 1 ? (
-					<p className="max-w-2xl mb-10 text-center animate-fade-in text-zinc-400">
+					<p className="max-w-2xl mb-6 text-center animate-fade-in text-zinc-400">
 						Daily notes by Eric Gitangu: one real problem per post, from
 						diagnosis to production. Architecture, payment integrations,
 						security and compliance, delivery pipelines.
 					</p>
 				) : (
-					<p className="mb-10 text-center animate-fade-in text-zinc-400">
+					<p className="mb-6 text-center animate-fade-in text-zinc-400">
 						Page {page} of {count}
 					</p>
 				)}
+				<BlogTotals />
 				{publishedPosts.length === 0 ? (
 					<p className="text-zinc-500">First post ships soon.</p>
 				) : (
@@ -91,6 +94,7 @@ export function BlogListing({ page }: { page: number }) {
 														{post.tags.map((t) => `#${t}`).join(" ")}
 													</p>
 												) : null}
+												<CardReaders slug={post.slug} />
 											</article>
 										</Link>
 									</Card>
@@ -106,6 +110,7 @@ export function BlogListing({ page }: { page: number }) {
 						</ListSearch>
 					</div>
 				)}
+				</BlogReaders>
 			</main>
 		</div>
 	);

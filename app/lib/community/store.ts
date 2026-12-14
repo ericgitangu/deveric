@@ -36,6 +36,8 @@ const K = {
 	once: (h: string) => `community:react-once:${h}`,
 	who: (slug: string, kind: string) => `community:react-who:${slug}:${kind}`,
 	readers: (slug: string) => `community:readers:${slug}`,
+	live: (slug: string) => `community:live:${slug}`,
+	liveAll: "community:live:all",
 	burst: (h: string) => `community:react-burst:${h}`,
 };
 
@@ -381,29 +383,92 @@ export async function unreact(
  * sketch, not the visitors, so the count can't be turned back into who read.
  * Accurate to about 1% at these sizes.
  */
-// This client version has no PFADD/PFCOUNT helpers, so they run as Lua.
-const PF_ADD_COUNT = "redis.call('PFADD', KEYS[1], ARGV[1]) return redis.call('PFCOUNT', KEYS[1])";
-const PF_COUNT_EACH =
-	"local out = {} for i, k in ipairs(KEYS) do out[i] = redis.call('PFCOUNT', k) end return out";
+// This client version has no PFADD/PFCOUNT/ZADD-with-cleanup helpers, so
+// the reader scripts run as Lua: one round trip each.
 
-export async function countReader(slug: string, visitorKey: string): Promise<number | null> {
+/**
+ * "Reading now": each open post page checks in every 30 seconds. A sorted set
+ * per post (and one for the whole blog) holds the hashed visitor id scored by
+ * the last check-in; anything older than LIVE_WINDOW_S drops out, and the set
+ * itself expires a few minutes after the last reader leaves.
+ */
+export const LIVE_WINDOW_S = 70;
+
+// KEYS: readers HLL, live set for the post, live set for the blog.
+// ARGV: hashed id, now (ms), cutoff (ms). Returns {readers, reading now}.
+const BEAT = `
+redis.call('PFADD', KEYS[1], ARGV[1])
+local r = redis.call('PFCOUNT', KEYS[1])
+local l = 0
+for i = 2, 3 do
+	redis.call('ZADD', KEYS[i], ARGV[2], ARGV[1])
+	redis.call('ZREMRANGEBYSCORE', KEYS[i], '-inf', ARGV[3])
+	redis.call('EXPIRE', KEYS[i], 300)
+	if i == 2 then l = redis.call('ZCARD', KEYS[i]) end
+end
+return {r, l}`;
+
+// KEYS: n readers HLLs, then n live sets. ARGV[1]: cutoff (ms), ARGV[2]: "1"
+// to add the blog-wide totals (union of every post's readers, and the blog's
+// live set, which must be the last key). Returns a flat list.
+const STATS = `
+local n = tonumber(ARGV[3])
+local out = {}
+for i = 1, n do
+	out[#out + 1] = redis.call('PFCOUNT', KEYS[i])
+	out[#out + 1] = redis.call('ZCOUNT', KEYS[n + i], ARGV[1], '+inf')
+end
+if ARGV[2] == '1' then
+	local all = {}
+	for i = n * 2 + 1, #KEYS - 1 do all[#all + 1] = KEYS[i] end
+	out[#out + 1] = #all > 0 and redis.call('PFCOUNT', unpack(all)) or 0
+	out[#out + 1] = redis.call('ZCOUNT', KEYS[#KEYS], ARGV[1], '+inf')
+end
+return out`;
+
+export type ReaderStats = { readers: number; live: number };
+
+/** Counts this visitor as a reader of one post and checks them in as reading now. */
+export async function beatReader(slug: string, visitorKey: string): Promise<ReaderStats | null> {
 	return safe(async () => {
-		const n = await redis.eval<[string], number>(PF_ADD_COUNT, [K.readers(slug)], [
-			visitorHash(["reader", visitorKey]),
-		]);
-		return Number(n) || 0;
+		const now = Date.now();
+		const [r, l] = await redis.eval<string[], [number, number]>(
+			BEAT,
+			[K.readers(slug), K.live(slug), K.liveAll],
+			[visitorHash(["reader", visitorKey]), String(now), String(now - LIVE_WINDOW_S * 1000)],
+		);
+		return { readers: Number(r) || 0, live: Number(l) || 0 };
 	});
 }
 
-export async function getReaders(slugs: string[]): Promise<Record<string, number>> {
-	const out: Record<string, number> = {};
-	for (const s of slugs) out[s] = 0;
-	if (!slugs.length) return out;
+/**
+ * Readers and reading-now for each slug. With `all` (every published slug),
+ * also the blog-wide totals: distinct readers across all of them, and how many
+ * people are on any post right now.
+ */
+export async function getReaderStats(
+	slugs: string[],
+	all?: string[],
+): Promise<{ posts: Record<string, ReaderStats>; total: ReaderStats | null }> {
+	const posts: Record<string, ReaderStats> = {};
+	for (const s of slugs) posts[s] = { readers: 0, live: 0 };
+	if (!(slugs.length || all)) return { posts, total: null };
+	const keys = [
+		...slugs.map(K.readers),
+		...slugs.map(K.live),
+		...(all ? [...all.map(K.readers), K.liveAll] : []),
+	];
+	const cutoff = String(Date.now() - LIVE_WINDOW_S * 1000);
 	const rows = await safe(() =>
-		redis.eval<[], number[]>(PF_COUNT_EACH, slugs.map(K.readers), []),
+		redis.eval<string[], number[]>(STATS, keys, [cutoff, all ? "1" : "0", String(slugs.length)]),
 	);
-	rows?.forEach((n, i) => {
-		out[slugs[i]] = Number(n) || 0;
+	if (!rows) return { posts, total: all ? { readers: 0, live: 0 } : null };
+	slugs.forEach((s, i) => {
+		posts[s] = { readers: Number(rows[i * 2]) || 0, live: Number(rows[i * 2 + 1]) || 0 };
 	});
-	return out;
+	const t = slugs.length * 2;
+	return {
+		posts,
+		total: all ? { readers: Number(rows[t]) || 0, live: Number(rows[t + 1]) || 0 } : null,
+	};
 }
