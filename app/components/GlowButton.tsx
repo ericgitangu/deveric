@@ -32,7 +32,11 @@ export function GlowButton({
       className={`relative group ${className}`}
     >
       {/* Animated rotating gradient background */}
-      <div className="absolute -inset-[2px] rounded-2xl bg-gradient-to-r from-blue-600 via-purple-600 via-pink-500 to-blue-600 opacity-75 blur-sm group-hover:opacity-100 animate-gradient-xy transition-opacity duration-500" />
+      {/* The gradient strip is twice as wide as the button and slides with transform,
+          so the animation runs on the compositor instead of repainting the background. */}
+      <div className="absolute -inset-[2px] rounded-2xl overflow-hidden opacity-75 blur-sm group-hover:opacity-100 transition-opacity duration-500">
+        <div className="absolute inset-y-0 left-0 w-[200%] bg-gradient-to-r from-blue-600 via-purple-600 via-pink-500 via-purple-600 to-blue-600 animate-gradient-xy" />
+      </div>
 
       {/* Coursing border animation */}
       <div className="absolute -inset-[2px] rounded-2xl overflow-hidden">

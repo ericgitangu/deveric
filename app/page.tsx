@@ -97,13 +97,14 @@ export default function Home() {
         <nav className="absolute top-0 left-0 right-0 py-8 animate-fade-in">
           <ul className="flex items-center justify-center gap-4 flex-wrap">
             {navigation.map((item) => (
-              <HapticLink
-                key={item.href}
-                href={item.href}
-                className="text-sm duration-500 text-slate-400 hover:text-zinc-300"
-              >
-                {item.name}
-              </HapticLink>
+              <li key={item.href}>
+                <HapticLink
+                  href={item.href}
+                  className="text-sm duration-500 text-slate-400 hover:text-zinc-300"
+                >
+                  {item.name}
+                </HapticLink>
+              </li>
             ))}
           </ul>
         </nav>

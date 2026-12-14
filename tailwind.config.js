@@ -47,7 +47,7 @@ module.exports = {
 				"fade-left": "fade-left 3s ease-in-out forwards",
 				"fade-right": "fade-right 3s ease-in-out forwards",
 				"spin-slow": "spin 3s linear infinite",
-				"gradient-xy": "gradient-xy 3s ease infinite",
+				"gradient-xy": "gradient-xy 3s ease-in-out infinite alternate",
 				"glow-pulse": "glow-pulse 2s ease-in-out infinite",
 				// Duration is set inline by TipFetcher (ADVANCE_MS); 12s is the fallback.
 				"tip-progress": "tip-progress 12s linear forwards",
@@ -95,14 +95,8 @@ module.exports = {
 					"100%": { opacity: "1", transform: "scale(1)" },
 				},
 				"gradient-xy": {
-					"0%, 100%": {
-						"background-size": "400% 400%",
-						"background-position": "left center",
-					},
-					"50%": {
-						"background-size": "200% 200%",
-						"background-position": "right center",
-					},
+					"0%": { transform: "translateX(0)" },
+					"100%": { transform: "translateX(-50%)" },
 				},
 				"tip-progress": {
 					"0%": { transform: "scaleX(0)" },
