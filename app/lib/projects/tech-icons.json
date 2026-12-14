@@ -1,0 +1,247 @@
+{
+	"typescript": {
+		"title": "TypeScript",
+		"hex": "#3178C6",
+		"source": "https://www.typescriptlang.org/branding",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#3178C6"
+	},
+	"javascript": {
+		"title": "JavaScript",
+		"hex": "#F7DF1E",
+		"source": "https://github.com/voodootikigod/logo.js/blob/1544bdeed6d618a6cfe4f0650d04ab8d9cfa76d9/js.svg",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#F7DF1E"
+	},
+	"python": {
+		"title": "Python",
+		"hex": "#3776AB",
+		"source": "https://www.python.org/community/logos/",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#417DAF"
+	},
+	"rust": {
+		"title": "Rust",
+		"hex": "#000000",
+		"source": "https://www.rust-lang.org",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#e4e4e7"
+	},
+	"go": {
+		"title": "Go",
+		"hex": "#00ADD8",
+		"source": "https://blog.golang.org/go-brand",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#00ADD8"
+	},
+	"java": {
+		"title": "Java",
+		"hex": "#EA2D2E",
+		"source": "https://github.com/devicons/devicon/tree/v2.18.0/icons/java",
+		"license": "MIT (Devicon)",
+		"display": "#EA2D2E"
+	},
+	"csharp": {
+		"title": "C#",
+		"hex": "#68217A",
+		"source": "https://github.com/devicons/devicon/tree/v2.18.0/icons/csharp",
+		"license": "MIT (Devicon)",
+		"display": "#9564A2"
+	},
+	"cplusplus": {
+		"title": "C++",
+		"hex": "#00599C",
+		"source": "https://github.com/isocpp/logos/tree/64ef037049f87ac74875dbe72695e59118b52186",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#337AB0"
+	},
+	"kotlin": {
+		"title": "Kotlin",
+		"hex": "#7F52FF",
+		"source": "https://www.jetbrains.com/company/brand/logos/",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#7F52FF"
+	},
+	"clojure": {
+		"title": "Clojure",
+		"hex": "#5881D8",
+		"source": "https://commons.wikimedia.org/wiki/File:Clojure_logo.svg",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#5881D8"
+	},
+	"elixir": {
+		"title": "Elixir",
+		"hex": "#8847B9",
+		"source": "https://github.com/elixir-lang/elixir-lang.github.com/tree/031746384ee23b9be19298c92a9699c56cc05845/images/logo",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#9A63C4"
+	},
+	"solidity": {
+		"title": "Solidity",
+		"hex": "#363636",
+		"source": "https://docs.soliditylang.org/en/v0.8.6/brand-guide.html",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#e4e4e7"
+	},
+	"php": {
+		"title": "PHP",
+		"hex": "#777BB4",
+		"source": "https://php.net/download-logos.php",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#777BB4"
+	},
+	"nextdotjs": {
+		"title": "Next.js",
+		"hex": "#000000",
+		"source": "https://vercel.com/design/brands#next-js",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#e4e4e7"
+	},
+	"react": {
+		"title": "React",
+		"hex": "#61DAFB",
+		"source": "https://github.com/facebook/create-react-app/blob/282c03f9525fdf8061ffa1ec50dce89296d916bd/test/fixtures/relative-paths/src/logo.svg",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#61DAFB"
+	},
+	"tailwindcss": {
+		"title": "Tailwind CSS",
+		"hex": "#06B6D4",
+		"source": "https://tailwindcss.com/brand",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#06B6D4"
+	},
+	"shadcnui": {
+		"title": "shadcn/ui",
+		"hex": "#000000",
+		"source": "https://ui.shadcn.com",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#e4e4e7"
+	},
+	"tanstack": {
+		"title": "TanStack",
+		"hex": "#ECE8D1",
+		"source": "https://tanstack.com/images/brand/tanstack-emblem-cream.svg",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#ECE8D1"
+	},
+	"redux": {
+		"title": "Redux",
+		"hex": "#764ABC",
+		"source": "https://github.com/reduxjs/redux/blob/abb5f892f7e46849e5ca9bc13e75cfbc944a71b6/logo/logo.svg",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#8B65C6"
+	},
+	"mui": {
+		"title": "MUI",
+		"hex": "#007FFF",
+		"source": "https://github.com/mui-org/material-ui/blob/353cecb5391571163eb6bd8cbf36d2dd299aaf56/docs/src/icons/SvgMuiLogo.tsx",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#007FFF"
+	},
+	"bootstrap": {
+		"title": "Bootstrap",
+		"hex": "#7952B3",
+		"source": "https://getbootstrap.com/docs/5.3/about/brand",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#8663BB"
+	},
+	"vite": {
+		"title": "Vite",
+		"hex": "#9135FF",
+		"source": "https://github.com/voidzero-dev/community-design-resources/blob/55902097229cf01cf2a4ceb376f992f5cf306756/brand-assets/vite/vite-icon-color-bracketless.svg",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#9C49FF"
+	},
+	"electron": {
+		"title": "Electron",
+		"hex": "#47848F",
+		"source": "https://www.electronjs.org",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#47848F"
+	},
+	"jetpackcompose": {
+		"title": "Jetpack Compose",
+		"hex": "#4285F4",
+		"source": "https://developer.android.com/jetpack/compose/",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#4285F4"
+	},
+	"fastapi": {
+		"title": "FastAPI",
+		"hex": "#009688",
+		"source": "https://github.com/tiangolo/fastapi/blob/ffb4f77a11f83132b521ba0aac6c95792c19e797/docs/en/docs/img/icon-white.svg",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#009688"
+	},
+	"django": {
+		"title": "Django",
+		"hex": "#092E20",
+		"source": "https://www.djangoproject.com/community/logos/",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#6B8279"
+	},
+	"sqlalchemy": {
+		"title": "SQLAlchemy",
+		"hex": "#D71F00",
+		"source": "https://commons.wikimedia.org/wiki/File:SQLAlchemy.svg",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#DB351A"
+	},
+	"langgraph": {
+		"title": "LangGraph",
+		"hex": "#7FC8FF",
+		"source": "https://www.langchain.com/langgraph",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#7FC8FF"
+	},
+	"express": {
+		"title": "Express",
+		"hex": "#0A0A0A",
+		"source": "https://github.com/openjs-foundation/artwork/blob/3816245ebbf4707bdafde748350ac8476b6b5b62/projects/express/express-icon-black.svg",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#e4e4e7"
+	},
+	"fastify": {
+		"title": "Fastify",
+		"hex": "#000000",
+		"source": "https://github.com/fastify/graphics/blob/91e8a3d4754807de3b69440f66c72a737a5fde94/fastify-1000px-square-02.svg",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#e4e4e7"
+	},
+	"prisma": {
+		"title": "Prisma",
+		"hex": "#2D3748",
+		"source": "https://github.com/prisma/presskit/tree/4bcb64181f266723439d955d60afa1c55fefa715",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#777D88"
+	},
+	"springboot": {
+		"title": "Spring Boot",
+		"hex": "#6DB33F",
+		"source": "https://spring.io/projects",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#6DB33F"
+	},
+	"dotnet": {
+		"title": ".NET",
+		"hex": "#512BD4",
+		"source": "https://github.com/dotnet/brand/blob/c7d0f51b8ec59531332d05fb27a5b758a7a3d689/logo/dotnet-logo.svg",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#7D60DF"
+	},
+	"blazor": {
+		"title": "Blazor",
+		"hex": "#512BD4",
+		"source": "https://commons.wikimedia.org/wiki/File:Blazor.png",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#7D60DF"
+	},
+	"tokio": {
+		"title": "Tokio",
+		"hex": "#000000",
+		"source": "https://tokio.rs/img/icons/tokio.svg",
+		"license": "CC0-1.0 (Simple Icons)",
+		"display": "#e4e4e7"
+	}
+}

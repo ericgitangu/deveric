@@ -1,6 +1,7 @@
 import GithubSlugger from "github-slugger";
 import { allProjects } from "contentlayer/generated";
 import { publishedPosts } from "@/blog/posts";
+import { projectArchitectureNames, projectTechNames } from "@/lib/projects/taxonomy";
 import type { SearchDoc, SearchSection } from "./types";
 
 // Builds the searchable corpus from the same sources the pages render from:
@@ -136,7 +137,9 @@ export function buildSearchDocs(): SearchDoc[] {
 			title: p.title,
 			description: p.description,
 			date: p.date ? new Date(p.date).toISOString() : null,
-			tags: [],
+			// Stack and architecture names, so "rust" or "event-driven" finds a
+			// project even where the write-up never spells the word out.
+			tags: [...projectTechNames(p), ...projectArchitectureNames(p)],
 			sections: mdxToSections(p.body.raw),
 		}))
 		// Stable order keeps the emitted JSON byte-identical across builds.

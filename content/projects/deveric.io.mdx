@@ -5,6 +5,9 @@ repository: ericgitangu/deveric
 url: https://developer.ericgitangu.com/
 date: 2023-05-11
 published: true
+languages: [typescript]
+frameworks: [nextjs, react, tailwindcss, shadcnui]
+architectures: [static, pwa]
 ---
 
 # What it is
@@ -95,6 +98,8 @@ The page kept the site's scores: mobile PageSpeed read 100 on the day it shipped
 Projects are MDX files that Contentlayer compiles at build time into typed `Project` objects. There is no CMS and no database read for content. Each project page calls `/api/incr` on load, which runs an atomic `INCR` in Upstash Redis, so counts are live without polling. The grid is statically generated; only the counter fetch is dynamic.
 
 The listing is paginated. Page 1 keeps the featured layout. `/projects/page/N` (12 projects each) is statically generated with its own canonical URL, a sitemap entry and plain prev/next links that crawlers follow. The blog index works the same way at 10 posts per page, and `/…/page/1` redirects to the listing.
+
+Every project is tagged in its frontmatter with languages, frameworks and architecture, and `/projects` filters on them: any of the picks within a group, all groups together, with counts that follow the search box. Filters live in `?lang=`, `?fw=` and `?arch=` beside `?q=`, so a filtered view is a link, and the tags on a project page open the list filtered to that tag. The brand marks come from Simple Icons and Devicon, packed into one cached sprite, and the architecture drawings are the site's own. An unknown tag fails the build.
 
 # Certifications
 
