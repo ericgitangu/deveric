@@ -74,11 +74,12 @@ export function ProjectFilters({ projects, children }: Props) {
 	const passing = useMemo(() => applySelection(projects, sel), [projects, sel]);
 	const passingSlugs = useMemo(() => new Set(passing.map((p) => p.slug)), [passing]);
 
-	// Tags that at least one project carries; the rest of the vocabulary hides.
+	// How many projects carry each tag. Tags nobody carries stay hidden, and the
+	// panels list the rest most used first, an order that holds while counts move.
 	const present = useMemo(() => {
-		const keys = new Set<string>();
-		for (const p of projects) for (const k of p.tags) keys.add(k);
-		return keys;
+		const totals = new Map<string, number>();
+		for (const p of projects) for (const k of p.tags) totals.set(k, (totals.get(k) ?? 0) + 1);
+		return totals;
 	}, [projects]);
 
 	const flip = useCallback((g: Group, id: string) => setSel((s) => toggle(s, g, id, order)), []);
@@ -129,7 +130,7 @@ function FilterBar({
 }: {
 	baseId: string;
 	projects: FilterProject[];
-	present: ReadonlySet<string>;
+	present: ReadonlyMap<string, number>;
 	sel: Selection;
 	open: Group | null;
 	setOpen: (g: Group | null) => void;
@@ -141,7 +142,11 @@ function FilterBar({
 	const panelId = `${baseId}-panel`;
 	const openGroup = GROUPS.find((g) => g.key === open);
 	const facets = openGroup
-		? FACETS.filter((f) => f.group === openGroup.key && present.has(`${f.group}:${f.id}`))
+		? FACETS.filter((f) => f.group === openGroup.key && present.has(`${f.group}:${f.id}`)).sort(
+				(a, b) =>
+					(present.get(`${b.group}:${b.id}`) ?? 0) - (present.get(`${a.group}:${a.id}`) ?? 0) ||
+					order(a.group, a.id) - order(b.group, b.id),
+			)
 		: [];
 
 	return (
@@ -192,7 +197,8 @@ function FilterBar({
 					id={panelId}
 					role="region"
 					aria-label={openGroup.label}
-					className="p-3 mt-3 border rounded-xl border-zinc-800 bg-zinc-900/80 backdrop-blur"
+					key={openGroup.key}
+					className="p-3 mt-3 border rounded-xl border-zinc-800 bg-zinc-900/80 backdrop-blur motion-safe:animate-panel-in"
 				>
 					{openGroup.key === "arch" ? (
 						<ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -270,15 +276,16 @@ function Chip({
 			aria-pressed={on}
 			disabled={empty}
 			onClick={onClick}
-			className={`inline-flex items-center gap-2 h-9 pl-2.5 pr-3 text-sm rounded-lg border duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 disabled:opacity-40 disabled:cursor-not-allowed ${
+			style={on ? tint(f.color) : undefined}
+			className={`inline-flex items-center gap-2 h-9 pl-2.5 pr-2 text-sm rounded-lg border duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 disabled:opacity-40 disabled:cursor-not-allowed ${
 				on
 					? "border-zinc-300 bg-zinc-100/10 text-white"
-					: "border-zinc-800 bg-black/30 text-zinc-300 hover:border-zinc-500 hover:text-zinc-100"
+					: "border-zinc-800 bg-black/30 text-zinc-300 hover:border-zinc-500 hover:bg-zinc-800/60 hover:text-zinc-100"
 			}`}
 		>
 			<TechIcon facet={f} size={16} />
 			<span>{f.name}</span>
-			<span className="text-xs tabular-nums text-zinc-500">{count}</span>
+			<Count n={count} on={on} />
 		</button>
 	);
 }
@@ -301,17 +308,23 @@ function ArchTile({
 			aria-pressed={on}
 			disabled={empty}
 			onClick={onClick}
-			className={`flex items-start w-full h-full gap-3 p-3 text-left rounded-lg border duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 disabled:opacity-40 disabled:cursor-not-allowed ${
+			className={`group flex items-start w-full h-full gap-3 p-3 text-left rounded-lg border duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 disabled:opacity-40 disabled:cursor-not-allowed ${
 				on
 					? "border-zinc-300 bg-zinc-100/10"
-					: "border-zinc-800 bg-black/30 hover:border-zinc-500"
+					: "border-zinc-800 bg-black/30 hover:border-zinc-500 hover:bg-zinc-800/60"
 			}`}
 		>
-			<TechIcon facet={f} size={32} className={on ? "!text-zinc-100" : ""} />
+			<span
+				className={`grid shrink-0 p-1.5 rounded-md ring-1 ring-inset duration-150 place-items-center ${
+					on ? "bg-white/10 ring-white/25" : "bg-white/[0.04] ring-white/10 group-hover:ring-white/20"
+				}`}
+			>
+				<TechIcon facet={f} size={28} className={on ? "!text-zinc-100" : ""} />
+			</span>
 			<span className="min-w-0">
-				<span className="flex items-baseline gap-2">
+				<span className="flex items-center gap-2">
 					<span className={`text-sm font-medium ${on ? "text-white" : "text-zinc-200"}`}>{f.name}</span>
-					<span className="text-xs tabular-nums text-zinc-500">{count}</span>
+					<Count n={count} on={on} />
 				</span>
 				{f.blurb ? <span className="block mt-0.5 text-xs leading-5 text-zinc-500">{f.blurb}</span> : null}
 			</span>
@@ -352,5 +365,26 @@ function FilteredGrid({ projects, clear }: { projects: FilterProject[]; clear: (
 				</div>
 			))}
 		</div>
+	);
+}
+
+// The selected chip takes its brand colour. Where color-mix isn't supported
+// the inline values are dropped and the neutral selected style stays.
+function tint(color: string): React.CSSProperties {
+	return {
+		borderColor: `color-mix(in srgb, ${color} 65%, transparent)`,
+		backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`,
+	};
+}
+
+function Count({ n, on }: { n: number; on: boolean }) {
+	return (
+		<span
+			className={`min-w-[1.25rem] px-1.5 text-center text-xs leading-5 rounded-md tabular-nums ${
+				on ? "bg-white/15 text-zinc-100" : "bg-white/5 text-zinc-400"
+			}`}
+		>
+			{n}
+		</span>
 	);
 }

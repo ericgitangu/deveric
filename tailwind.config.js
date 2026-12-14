@@ -48,8 +48,13 @@ module.exports = {
 				"glow-pulse": "glow-pulse 2s ease-in-out infinite",
 				// Duration is set inline by TipFetcher (ADVANCE_MS); 12s is the fallback.
 				"tip-progress": "tip-progress 12s linear forwards",
+				"panel-in": "panel-in 160ms ease-out",
 			},
 			keyframes: {
+				"panel-in": {
+					"0%": { opacity: "0", transform: "translateY(-4px)" },
+					"100%": { opacity: "1", transform: "translateY(0)" },
+				},
 				"fade-in": {
 					"0%": {
 						opacity: "0%",

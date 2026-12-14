@@ -2,6 +2,8 @@ import { TechIcon } from "@/components/TechIcon";
 import { facet, type Facet } from "@/lib/projects/taxonomy";
 
 const MAX = 6;
+// A quiet tile behind each mark evens out light and dark logos on the card.
+const TILE = "inline-grid w-7 h-7 rounded-md place-items-center bg-white/[0.04] ring-1 ring-inset ring-white/10";
 
 /** Languages, then frameworks, as small marks under a project card. */
 export function TechRow({
@@ -21,15 +23,15 @@ export function TechRow({
 	const shown = items.slice(0, MAX);
 	const rest = items.length - shown.length;
 	return (
-		<div className={`flex flex-wrap items-center gap-2.5 ${className}`}>
+		<div className={`flex flex-wrap items-center gap-1.5 ${className}`}>
 			<span className="sr-only">Built with {listNames(items.map((f) => f.name))}.</span>
 			{shown.map((f) => (
-				<span key={`${f.group}:${f.id}`} title={f.name} className="inline-flex">
+				<span key={`${f.group}:${f.id}`} title={f.name} className={TILE}>
 					<TechIcon facet={f} size={16} />
 				</span>
 			))}
 			{rest > 0 ? (
-				<span aria-hidden="true" title={items.slice(MAX).map((f) => f.name).join(", ")} className="text-xs text-zinc-500">
+				<span aria-hidden="true" title={items.slice(MAX).map((f) => f.name).join(", ")} className="inline-grid h-7 min-w-[1.75rem] px-1.5 rounded-md place-items-center bg-white/[0.04] ring-1 ring-inset ring-white/10 text-xs tabular-nums text-zinc-400">
 					+{rest}
 				</span>
 			) : null}
