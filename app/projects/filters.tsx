@@ -270,7 +270,7 @@ function Chip({
 			aria-pressed={on}
 			disabled={empty}
 			onClick={onClick}
-			className={`inline-flex items-center gap-2 h-9 pl-2.5 pr-3 text-sm rounded-lg border duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 disabled:opacity-35 disabled:cursor-not-allowed ${
+			className={`inline-flex items-center gap-2 h-9 pl-2.5 pr-3 text-sm rounded-lg border duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 disabled:opacity-40 disabled:cursor-not-allowed ${
 				on
 					? "border-zinc-300 bg-zinc-100/10 text-white"
 					: "border-zinc-800 bg-black/30 text-zinc-300 hover:border-zinc-500 hover:text-zinc-100"
@@ -301,7 +301,7 @@ function ArchTile({
 			aria-pressed={on}
 			disabled={empty}
 			onClick={onClick}
-			className={`flex items-start w-full h-full gap-3 p-3 text-left rounded-lg border duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 disabled:opacity-35 disabled:cursor-not-allowed ${
+			className={`flex items-start w-full h-full gap-3 p-3 text-left rounded-lg border duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 disabled:opacity-40 disabled:cursor-not-allowed ${
 				on
 					? "border-zinc-300 bg-zinc-100/10"
 					: "border-zinc-800 bg-black/30 hover:border-zinc-500"
