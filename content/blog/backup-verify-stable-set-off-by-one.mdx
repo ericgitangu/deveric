@@ -1,0 +1,60 @@
+---
+published: true
+title: "Off by exactly one file: verifying a backup against what was stable across the copy | Eric Gitangu"
+description: "Eric Gitangu on a backup check that raised a false alarm by exactly one file, why two comparisons disagreed about what the source was, and the one-set fix."
+date: "2026-12-14"
+tags: ["Eric Gitangu", "backups", "reliability", "backend", "testing"]
+---
+
+I'm Eric Gitangu. I work on backend and platform systems for a mobility/fintech platform. This one is about a backup check that kept raising a false alarm, and about comparing two lists that were taken at different times. The fix is built and tested and sits in a release candidate. It is not live in production yet.
+
+## The alert that was wrong by one
+
+We keep an off-box copy of our database backups. A nightly job pulls two kinds of backup files from a live source into a vault, then verifies the copy. A night that fails verification raises an alert.
+
+The alert fired on more than one night. Each time, the log said the vault was short of the source by exactly one file. One, not a handful.
+
+An off-by-one in a backup check makes you want to re-run the job and move on. But a copy that is missing a file is the failure this job exists to catch, so I wanted to know which I was looking at: a real miss, or a bad check.
+
+## Two listings, two answers
+
+The pull lists the source twice, once before the copy and once after. Then it copies, then it verifies.
+
+The "which files are missing" check was already careful. It only judged files present in both listings, which I'll call the stable set. A file that appears while the copy is running can't fairly be required in the vault, because the copy never had a chance to see it.
+
+The second check compared counts and bytes between the source and the vault, and it took its source numbers from the after listing alone. That listing also holds anything the live source gained once the copy had run. This source is live: a backup chunk closes in the middle of a pull and a new file appears. The vault can't have a file that didn't exist when the copy ran, so it was short by one, and the night failed.
+
+So two checks in one function judged the same copy against two different definitions of "the source". One of them was right. The other disagreed with it by exactly the files that landed in the gap between the copy and the second listing, which is why the number stayed at one.
+
+## How I'd find this in any copy job
+
+The order of events is the thing to look at, more than the data. Write down what each check treats as the source, and when that list was taken. If one check uses the list from before the copy, another uses the list from after, and the source keeps changing, they will disagree by whatever changed in between. A number that is small and steady points at a clock problem before it points at lost data.
+
+## The fix: one definition of the source
+
+The fix is small. Build the stable set once, the files listed before and after the copy, and judge every comparison against it. Here is the idea in a few lines of JavaScript, chosen only because it runs anywhere. The language says nothing about the real system and is not the point.
+
+```js
+const stable = (before, after) => before.filter((f) => after.includes(f));
+```
+
+In the fix, counts and byte totals come from the stable set, the same one the missing-file check already used. A file the source gains after the copy is neither required nor counted.
+
+## Why not widen the tolerance
+
+The tempting patch is to let the vault be short by one and call it done. That also hides the one real missing file, which is exactly what this check is for. Judging both comparisons against the right set removes the false alarm without loosening the check, so a real miss still fails the night.
+
+## The test
+
+The test fixture wraps the copy tool. After the copy runs, it writes a new file into the source, the way a chunk closing mid-pull would. Then it asserts four things:
+
+- the late file really is in the source
+- the pull exits cleanly
+- the completion marker is written
+- zero files are reported missing
+
+That fixture is the regression test for this exact timing, and it runs with small fake files, so it needs no real backups.
+
+## The cost
+
+The stable set is a deliberate blind spot. A file that appears only after the copy is not judged that night. I accepted that because the alternative is requiring a file the copy never had a chance to see. An alert that fires for that reason gets ignored, and then the real one looks the same.
