@@ -60,40 +60,42 @@ export function PageviewStrip({ days, total, since, until }: Props) {
 					{shown ? shown.long : `page views since ${since}`}
 				</figcaption>
 			</div>
-			<div
-				ref={rail}
-				className={styles.rail}
-				role="slider"
-				tabIndex={0}
-				aria-label="Daily page views"
-				aria-valuemin={0}
-				aria-valuemax={last}
-				aria-valuenow={active ?? last}
-				aria-valuetext={`${(shown ?? days[last]).long}: ${nf.format((shown ?? days[last]).views)} views`}
-				data-active={active === null ? undefined : ""}
-				onPointerMove={at}
-				onPointerDown={at}
-				onPointerLeave={() => setActive(null)}
-				onPointerCancel={() => setActive(null)}
-				onBlur={() => setActive(null)}
-				onKeyDown={onKey}
-			>
-				{days.map((d, i) => (
-					<i
-						key={d.date}
-						className={`${styles.bar} ${i === last ? styles.latest : ""} ${i === active ? styles.on : ""}`}
-						style={
-							{
-								"--h": `${Math.max(4, Math.round((d.views / peak) * 100))}%`,
-								"--i": i,
-							} as CSSProperties
-						}
-					/>
-				))}
-			</div>
-			<div className={styles.ends} aria-hidden="true">
-				<span>{since}</span>
-				<span>{until}</span>
+			<div className={styles.plot}>
+				<div
+					ref={rail}
+					className={styles.rail}
+					role="slider"
+					tabIndex={0}
+					aria-label="Daily page views"
+					aria-valuemin={0}
+					aria-valuemax={last}
+					aria-valuenow={active ?? last}
+					aria-valuetext={`${(shown ?? days[last]).long}: ${nf.format((shown ?? days[last]).views)} views`}
+					data-active={active === null ? undefined : ""}
+					onPointerMove={at}
+					onPointerDown={at}
+					onPointerLeave={() => setActive(null)}
+					onPointerCancel={() => setActive(null)}
+					onBlur={() => setActive(null)}
+					onKeyDown={onKey}
+				>
+					{days.map((d, i) => (
+						<i
+							key={d.date}
+							className={`${styles.bar} ${i === last ? styles.latest : ""} ${i === active ? styles.on : ""}`}
+							style={
+								{
+									"--h": `${Math.max(4, Math.round((d.views / peak) * 100))}%`,
+									"--i": i,
+								} as CSSProperties
+							}
+						/>
+					))}
+				</div>
+				<div className={styles.ends} aria-hidden="true">
+					<span>{since}</span>
+					<span>{until}</span>
+				</div>
 			</div>
 		</figure>
 	);
