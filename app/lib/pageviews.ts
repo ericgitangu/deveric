@@ -4,6 +4,9 @@ import { redis, redisConfigured } from "./redis";
 // retention (Hobby plan: 31 days). A daily cron copies Vercel Web Analytics
 // numbers into one hash: field = UTC date (YYYY-MM-DD), value = page views.
 
+/** Cache tag shared by the footer reader and the cron that invalidates it. */
+export const PAGEVIEWS_TAG = "pageviews";
+
 const KEY = "pageviews:site:daily";
 const API = "https://api.vercel.com/v1/query/web-analytics/visits/aggregate";
 // Non-secret identifiers; override per environment if the project moves.
