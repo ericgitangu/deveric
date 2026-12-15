@@ -203,7 +203,7 @@ export const experience: Role[] = [
   {
     company: "ENGIE Energy Access (now Ignite Energy Access)",
     title: "Team Lead, Platform and Quality Engineering",
-    period: "May 2025 – Jan 2026",
+    period: "Mar 2025 – Jan 2026",
     location: "Nairobi · hybrid",
     summary:
       "Led platform and quality engineering for a pay-as-you-go solar platform serving seven African markets with millions of daily transactions.",
