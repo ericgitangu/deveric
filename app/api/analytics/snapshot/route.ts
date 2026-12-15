@@ -1,5 +1,10 @@
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
-import { fetchVercelDaily, storeDays } from "../../../lib/pageviews";
+import {
+	fetchVercelDaily,
+	PAGEVIEWS_TAG,
+	storeDays,
+} from "../../../lib/pageviews";
 
 // Daily Vercel cron (vercel.json): copies recent daily page views from Vercel
 // Web Analytics into Redis. The trailing 3-day window re-writes recent days so
@@ -22,6 +27,10 @@ export async function GET(request: Request) {
 	try {
 		const days = await fetchVercelDaily(since, until);
 		const stored = await storeDays(days);
+		// Pages are prerendered, so fresh numbers need an explicit refresh: drop
+		// the cached history (tag), then re-render every page's footer (layout).
+		revalidateTag(PAGEVIEWS_TAG);
+		revalidatePath("/", "layout");
 		return NextResponse.json(
 			{ ok: true, fetched: days.length, stored },
 			{ headers: { "Cache-Control": "no-store" } },

@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { getHistory } from "../lib/pageviews";
+import { getHistory, PAGEVIEWS_TAG } from "../lib/pageviews";
 import styles from "./Footer.module.css";
 
 // Server component: a quiet sparkline of daily page views and a running total.
@@ -8,6 +8,7 @@ import styles from "./Footer.module.css";
 
 const cachedHistory = unstable_cache(getHistory, ["site-pageview-history"], {
 	revalidate: 6 * 60 * 60,
+	tags: [PAGEVIEWS_TAG],
 });
 
 const W = 240;
