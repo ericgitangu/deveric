@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { channels } from "../data/channels";
 import styles from "./Footer.module.css";
+import { PageviewHistory } from "./PageviewHistory";
 
 // Server component — renders plain crawlable <a>/<Link> markup with no client
 // JS. Every page inherits this (mounted in app/layout.tsx), so the full set of
@@ -77,6 +78,8 @@ export function Footer() {
 						</li>
 					))}
 				</ul>
+
+				<PageviewHistory />
 
 				<p className={styles.meta}>
 					&copy; {year} Eric Gitangu — Senior Software Engineer &amp; Architect.
