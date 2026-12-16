@@ -33,6 +33,7 @@ My personal website, built with [Next.js 15](https://nextjs.org/), [Tailwind CSS
 - Upstash Redis for view counts
 - Framer Motion animations
 - Vercel Web Analytics (pageviews) and Speed Insights (Core Web Vitals)
+- Footer page-view history: a bar strip of daily views since 30 Nov 2026, with a scrub readout (pointer, touch, arrow keys)
 - Dark mode, responsive layout
 - SEO: per-route canonicals and metadata, generated OG images, JSON-LD, sitemap, `noindex` on non-canonical hosts
 - Engineering blog with RSS (`/blog/rss.xml`), paginated (`/blog/page/N`)
@@ -56,6 +57,12 @@ My personal website, built with [Next.js 15](https://nextjs.org/), [Tailwind CSS
 Projects are MDX files that Contentlayer compiles at build time into typed `Project` objects. Each project page calls `/api/incr` on load, which runs an atomic `INCR` in Upstash Redis. Content is static; only the counter is dynamic.
 
 The listing is paginated. Page 1 keeps the featured layout, and `/projects/page/N` pages (12 projects each) are statically generated with crawlable prev/next links. The blog index works the same way, at 10 posts per page.
+
+### Footer page-view history
+
+Vercel Hobby keeps 31 days of Web Analytics and has no read API the site can call at runtime. A daily cron, `/api/analytics/snapshot` (00:10 UTC, in `vercel.json`), reads the last three days from the Vercel analytics API and writes them to the Upstash Redis hash `pageviews:site:daily` (one field per UTC date). The footer reads that hash through `unstable_cache` and draws the last 90 days with `PageviewStrip`, a small client component and no chart library. Pages are prerendered, so after storing, the cron calls `revalidateTag("pageviews")` and `revalidatePath("/", "layout")`; without that the footer would stay frozen at build time.
+
+The route answers 401 without `Authorization: Bearer $CRON_SECRET`, and 502 if the Vercel API call fails. `GET /api/analytics/snapshot?backfill=1` re-pulls 30 days and is safe to repeat. The footer renders nothing until the hash has data.
 
 ### Certifications
 
@@ -173,6 +180,9 @@ Every environment variable is optional; without one, the site still builds and r
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | View counts, the Snake leaderboard, the search rate limit and query cache | Builds still succeed and views show 0 |
 | `SEARCH_DATABASE_URL` | Semantic ("Related by topic") results; a **read-only** Postgres role | Search is keyword-only |
 | `SEARCH_INGEST_DATABASE_URL` | `pnpm search:ingest` only; the owner role. Never add it to Vercel | n/a |
+| `VERCEL_ANALYTICS_TOKEN` | The daily snapshot reads Vercel Web Analytics with it. Scope it to this project only; it expires, so renew it before then | The cron returns 502 and the footer history stops updating |
+| `CRON_SECRET` | Authorises the Vercel cron call to `/api/analytics/snapshot` | The route returns 401 (it fails closed) |
+| `ANALYTICS_PROJECT_ID`, `ANALYTICS_TEAM_ID` | Override which Vercel project the snapshot reads | Defaults to `deveric-io` and its team |
 | `SEARCH_WRITER_DATABASE_URL` | Automatic ingest; the `search_writer` role (rows of `search_chunks` only). GitHub Actions secret, and for the fallback Vercel (Sensitive, production) | n/a |
 
 **Semantic search setup** (once): run `db/search-schema.sql` against a Postgres database with pgvector. Create the read-only `search_reader` role in SQL, as the comments in that file describe, and set `SEARCH_DATABASE_URL` to it.
