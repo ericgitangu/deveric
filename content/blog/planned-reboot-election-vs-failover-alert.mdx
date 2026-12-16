@@ -1,0 +1,86 @@
+---
+published: true
+title: "The reboot we scheduled paged us anyway: a start-up election is not a failover | Eric Gitangu"
+description: "Eric Gitangu on an alerting change that teaches a watchdog to tell a planned reboot's start-up election from a real database failover — using the kernel's boot time, a fail-loud default, and separate dedup keys."
+date: "2026-12-15"
+tags: ["Eric Gitangu", "observability", "reliability", "backend", "architecture"]
+---
+
+I'm Eric Gitangu. I work on backend and platform systems for a mobility/fintech platform. This one is a small alerting change with a general lesson behind it: how to teach a monitor to tell an event you caused from one you didn't. The incident is real and happened this week. The fix is built and unit-tested on a release-candidate branch, and it is not live in production yet.
+
+## The page nobody needed
+
+We run a watchdog: a periodic job that reads the day's application log and raises a finding when it sees trouble. One thing it watches for is a cluster of "can't find a primary" errors from the database layer. That pattern almost always means the worst — the replicated store did a failover or step-down, the app can't locate a primary, and the reads that back our session tokens start throwing. Users get signed out and stare at blank screens while a perfectly healthy-looking node sits there as a secondary. A naive "is the database up?" check stays green the whole time, because the node *is* up; it just isn't the primary. It's a real P1, and the watchdog pages for it.
+
+One morning it paged for exactly that pattern. Except nothing was wrong. We had rebooted the box on a schedule.
+
+Here is the wrinkle that makes this a story instead of a one-liner: our replica members all live on the same host — full HA isn't switched on yet, a debt we know about. So a planned reboot doesn't take one member down and let the others carry the vote. It stops all of them at once. When the host comes back, the set spends a few seconds electing a primary, and during those seconds every primary read fails. A couple of dozen "no primary" errors land in the log in the first half-minute after boot, and none after. The set heals itself. By the time the watchdog's next tick reads the log, the incident is already over — and it pages anyway.
+
+A page for an event we scheduled, about a system that already fixed itself. That's not monitoring. That's a smoke alarm that goes off because you cooked dinner.
+
+## The wrong fixes
+
+The tempting fixes are all bad, and they're bad in the same way:
+
+- **Mute "no primary" during a maintenance window.** Now a real 3am failover is invisible at exactly the hour you're least able to catch it by eye.
+- **Suppress it if the errors stop.** A real failover can also recover on its own, and you still want to know it happened. "It got better" is not "it was fine."
+- **Lower the severity for that error class.** Then a true outage pages at the same priority as routine noise, and the one that matters drowns in the ones that don't.
+
+Every one of these buys quiet with blindness. The whole reason the alert exists is the real failover. I wasn't willing to go deaf to it to stop one nuisance page.
+
+## The actual signal
+
+What separates "a reboot we caused" from "a failover we didn't" is not the error text and not the time of day. It's whether the errors line up with the machine having just started.
+
+The kernel already knows when the host last booted. It's sitting in `/proc/stat` as `btime`, a plain Unix timestamp — no agent, no guesswork, and nothing the application log can forge. That independent fact is the whole fix. The rule became:
+
+> A "no primary" error whose timestamp falls inside a short grace window after the last boot is the **start-up election**. Everything else is a **failover**.
+
+A start-up election right after a boot is expected: the host restarted, the co-located members came up together, they held a vote, reads failed for a few seconds. That earns a low-severity **notice** — "heads up, the set re-elected after a reboot" — not a page. Anything outside that window pages as before: errors before the boot, errors that keep coming after the grace, or a run where we can't read the boot time at all.
+
+Two details did the real work.
+
+**Fail toward paging.** If `/proc/stat` is unreadable, or the boot time comes back zero or unknown, the code is *not* allowed to call anything a start-up election. Unknown boot time excuses nothing — every error counts as a failover. The safe default is the loud one. A monitor that goes quiet when it's confused is worse than no monitor at all.
+
+**Give the two outcomes separate dedup keys.** This sounds like a footnote and is actually the crux. The benign notice and the real page get their own cooldown keys. If they shared one, the notice's cooldown could swallow a real failover page that arrived a few minutes later — the low-severity event gagging the high-severity one. Different severities must never share a suppression key, or your quiet branch becomes a mute button on your loud branch.
+
+The set-that-doesn't-recover case falls out for free: if any error lands outside the boot window, the finding is a page, and its count includes the boot-window errors too. "Some of this was a clean restart" never downgrades "and some of it wasn't."
+
+## What it looks like
+
+Stripped to the shape, the classifier is a pure function of (error timestamps, window start, boot time):
+
+```py
+GRACE_SECONDS = 180  # after a boot, "no primary" errors are the start-up election
+
+def split_by_boot(error_ts, since, boot_ts):
+    boot = other = 0
+    for ts in error_ts:
+        if ts < since:
+            continue
+        in_window = boot_ts > 0 and boot_ts <= ts <= boot_ts + GRACE_SECONDS
+        if in_window:
+            boot += 1
+        else:
+            other += 1          # before boot, after grace, or boot unknown
+    return boot, other
+
+def finding(boot, other):
+    if other > 0:               # anything outside the window => real failover
+        return page("db-failover", count=boot + other)   # count the boot ones too
+    if boot > 0:
+        return notice("db-start-up-election", count=boot) # its OWN dedup key
+    return None
+
+def boot_time(proc_stat_text):
+    m = re.search(r'^btime (\d+)$', proc_stat_text, re.M)
+    return int(m.group(1)) if m else 0   # 0 => unknown => excuses nothing
+```
+
+The watchdog reads the boot time once, splits the window, and asks for a finding. Because it's a pure function, the tests need no clock and no database — feed it timestamps and a boot time, assert the split and the severity. The cases worth pinning: errors only inside the boot window become a notice; errors that continue past the grace become a page; errors before boot, or with an unknown boot time, become a page; and a source-level test that the shipped watchdog actually calls the split and reads the boot time, so nobody quietly wires it back to the old counter.
+
+## The general lesson
+
+Most flappy-alert problems are a missing distinction. The monitor is firing on a symptom that two very different causes happen to share. You don't fix that by turning the volume down; you fix it by finding a signal that tells the causes apart — ideally one the monitored system can't manufacture, like the kernel's own boot clock. Then you let the benign branch be quiet, keep the dangerous branch loud, and make very sure the quiet branch can't reach over and mute the loud one.
+
+Expected and identical-looking are not the same thing. The craft is finding the one fact that knows the difference.
