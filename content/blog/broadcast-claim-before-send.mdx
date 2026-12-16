@@ -1,0 +1,72 @@
+---
+published: true
+title: "Claim the chunk before you send it: a broadcast job that resumes without resending | Eric Gitangu"
+description: "Eric Gitangu on a notification job that restarted at recipient 1 after a kill, and the fix: claim each chunk on the row before sending, stop before the kill, fail closed on old rows."
+date: "2026-12-16"
+tags: ["Eric Gitangu", "backend", "reliability", "architecture", "idempotency"]
+---
+
+A notification job that sends to a long list of people gets killed halfway. What should the next run do? This is how I answered that. The change is built and tested on a release branch. It is not in production yet.
+
+## The job
+
+A scheduled job drains stored broadcast rows. Each row holds a recipient list and a channel: push, SMS or email. The job walks the list, calls the provider, and writes the result back onto the row.
+
+An earlier version of the push and SMS loops saved its progress once, after the whole list. That is fine until the job is killed partway, which a cron wrapper with a time limit will do to any long run. The row still said "pending" with the full list, so the next run started at recipient 1, and everyone who already got the message got it again.
+
+## The choice: lose a chunk or send it twice
+
+You cannot know, after a kill, whether the chunk in flight went out. The provider call may have finished, half-finished, or never started. Two options:
+
+- At-least-once: resume from the last saved point and accept duplicates.
+- At-most-once: never send a chunk twice and accept that one chunk may be lost.
+
+For an irreversible action I would go the other way. For a notification, a person getting the same message twice is worse than a handful of people not getting it once, and a lost chunk can be seen and resent on purpose. So I picked at-most-once and made the loss visible.
+
+## Claim first, then send
+
+Before each chunk goes out, the job writes a claim to the row:
+
+1. The chunk leaves the recipient list.
+2. The chunk is counted as failed.
+3. The row gets a reason: send interrupted before its result was recorded, not sent again.
+
+Then it sends. When the provider answers, the job overwrites the counters with what really happened. If the process dies inside the send, the claim is what is left: consistent counters, a reason on the row, and a recipient list that no longer contains the chunk. The next run resumes from the next chunk. It cannot send the claimed one again because it is no longer there.
+
+Push needed one more detail. Its sent list holds device tokens, so there is no per-recipient key to resume from. For push the claim is simply the removal from the recipient list.
+
+## Stop before you get killed
+
+Claiming makes a kill safe. It is still better not to be killed. The job now watches its own clock and stops cleanly between chunks, before the wrapper's limit. One chunk is always attempted per run, so even a tiny budget makes progress and a slow day cannot starve the row. The test sets the budget to zero, which means one chunk per run, and checks that several runs finish the row with everyone sent exactly once.
+
+SMS has retries. Those recipients stay on the row through every claim, and when the run stops early the untried recipients go first and the retries last, so a pile of retries cannot hold up the rest of the list.
+
+## Two details that bit
+
+A cancel can land between two chunks. My first claim wrote the status "running" on every chunk, which would quietly turn a cancelled row back into a running one. The claim now keeps the counters and the reason, and sets the status only when the row is not cancelled. There is a test for exactly that.
+
+The second is rows the old version left half-sent. They have no claim marker, so the new code cannot tell how far they got. Resuming one would send people twice. The job ends those rows as failed, with a reason that names the older version, and says to check before resending by hand. It also does not count the old row's saved SMS numbers a second time. Not trusting what you cannot prove costs a manual look. A guess costs duplicate messages.
+
+## How I tested it without a real kill
+
+The tests drive the real job through a thin double with a kill switch: die on the Nth provider call. Run the job, let it die, run it again, then assert:
+
+- nobody was sent twice,
+- the tail of the list was reached,
+- at most one chunk was lost,
+- sent plus failed equals the total, so the lost chunk is accounted for,
+- the row ended up complete.
+
+The same test runs for push, SMS and email. A separate test seeds an old-style half-sent row and checks that nothing is sent and the row is failed with the right reason.
+
+## The cost
+
+A kill can lose up to one chunk, and those recipients are marked failed until someone resends them. Counters are briefly pessimistic during a chunk. Every chunk costs an extra write to the row. I'm fine with all three, because each one is visible, and a claimed chunk is never sent again.
+
+## The rule I'm keeping
+
+If a job has to survive being killed, decide whether you prefer a duplicate or a gap, and write that choice into the code. Claim before you act, report after.
+
+I wrote a small generic sketch (https://gist.github.com/ericgitangu/b936ff73b4dff5dcdb2bd5e229002037) with four tests that run: kill and resume, time budget, old rows, cancel. It does not cover the per-channel details. The sketch is not production code, and its language is just what I sketched in.
+
+— Eric Gitangu
