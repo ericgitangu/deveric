@@ -1,0 +1,86 @@
+---
+published: true
+title: "One market, one id: making a create endpoint idempotent with a derived key | Eric Gitangu"
+description: "Eric Gitangu on a read-then-insert race in an admin create flow, and the fix: derive the id from the natural key and let the store's duplicate refusal pick one winner."
+date: "2026-12-16"
+tags: ["Eric Gitangu", "backend", "concurrency", "architecture", "idempotency"]
+---
+
+I'm Eric Gitangu. I work on backend systems. This is about a small admin feature and a bug class that hides in many "create if missing" endpoints. The change is built and unit-tested on a release-candidate branch. It is not in production yet, and the race below is one the first version could have had, not an incident.
+
+## The feature
+
+Ops needed a way to open a new market from the admin: pick a country and a city, preview what would be created, then apply. Apply creates one inactive record, copies configuration from an existing market instead of recomputing it, and writes an audit row. Calling it twice for the same city must not give you two markets. That is the whole contract: idempotent on (country, city).
+
+The first version of the flow did what most of us write first: look the record up by country and city, and if nothing comes back, insert.
+
+## Why that isn't idempotent
+
+Read-then-insert is two steps, and a second request can slip in between them. A double click, a retry after a timeout, two admins opening the same city on the same afternoon: both requests read "none", both insert, and now there are two markets for one city. Users would be split across them, edits would land on one and not the other, and nobody could say which is the real one. The check itself is fine. The bug is the gap before the write.
+
+It is also a bug a test written the obvious way will never see. Run the same call twice in a row and the second one finds the first one's record and behaves. You only meet the race if the second request's read returns stale data.
+
+## The options
+
+The textbook fix is a unique index on country plus city. I didn't reach for it here, because it is a schema change on a store with several writers, and I wanted the guarantee to live next to the one function that creates markets. A separate claim table would work too, at the price of a second write that can itself half-succeed.
+
+The store already refuses to insert a record whose id already exists. So the id can do the job of the index.
+
+## The decision: the key is the id
+
+The id of a market is derived from its key: normalise the country code (trim, upper-case) and the city (trim, lower-case), join them, hash, and keep a fixed-length prefix of the hash. The same city always produces the same id, however it was typed. Then insert under that id with the refuse-duplicate insert. Two concurrent applies now collide on the one thing the store already enforces, and exactly one wins.
+
+The loser needs care. A failed insert can mean two different things: someone else won, or the write really failed. So the loser reads the id back before deciding:
+
+- the record is there and live: return success with created = false and the same id, so a retry looks like a repeat of the first call;
+- the record is there but soft-deleted: refuse, with a hint to restore it from the trash. Quietly creating a fresh one would resurrect a market someone removed on purpose;
+- nothing is there: the write failed, say so, and record nothing as created.
+
+The audit row is written only by the winner. A loser that logged "market created" would leave the audit trail claiming two creations of one record.
+
+## What it looks like
+
+A generic rewrite of the shape (the real code is not public):
+
+```py
+import hashlib
+
+def claim_id(country, city):
+    key = country.strip().upper() + "|" + city.strip().lower()
+    return hashlib.sha256(key.encode()).hexdigest()[:32]
+
+def apply(store, audit, country, city):
+    existing = store.find_by_key(country, city)
+    if existing:
+        return {"ok": True, "created": False, "id": existing["id"]}
+    rid = claim_id(country, city)
+    if not store.insert_if_absent({"id": rid, "country": country, "city": city, "status": "Inactive"}):
+        held = store.get(rid)                  # lost the claim, or the write failed
+        if held is None:
+            return {"ok": False, "code": "write_failed"}
+        if held["status"] == "Deleted":
+            return {"ok": False, "code": "deleted_exists"}
+        return {"ok": True, "created": False, "id": rid}
+    audit.append(("market.create", rid))       # only the winner audits
+    return {"ok": True, "created": True, "id": rid}
+```
+
+The lookup by key is still there, as the fast path and for the friendly answer. It is no longer what makes the operation safe. That guarantee holds for this one function: another code path that writes markets without the derived id could still create a duplicate.
+
+## Testing the race without a race
+
+You don't need threads. You need the second request's read to be stale. The in-memory store in the tests has one knob: the next lookup by key answers "none" even though the record exists. Run apply once, flip the knob, run it again, and assert three things: the second call reports created = false with the same id, there is still one record, and there is one audit row. A second test soft-deletes the record and asserts the refusal. A third pins that a lower-case, padded spelling and the clean one give the same id.
+
+## What the review caught
+
+The city string is now part of the key, so it stopped being free text. Review pushed it into a bounded shape: place-name characters only, and a short maximum length. Once a field becomes part of a key, its input space is part of the design.
+
+## The limits
+
+Normalisation here is trim and case. Two spellings that differ by an accent or a different transliteration are still two keys, and this change does not try to merge them. That is a data-quality problem for the person opening the market, and the preview step is where they would see it.
+
+## Takeaway
+
+When a create must be idempotent, make the natural key the primary key and let the store's refusal to duplicate it be the lock. Then handle the loser deliberately: read back, tell "someone else won" from "it failed", never audit twice, and never resurrect something that was deleted on purpose.
+
+Code and a test that runs: https://gist.github.com/ericgitangu/071146628928ea429fd8b2f28d94d0cc
