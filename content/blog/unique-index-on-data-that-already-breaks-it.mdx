@@ -1,0 +1,56 @@
+---
+published: true
+title: "You can't add a rule the data already breaks: a duplicate-safe unique index | Eric Gitangu"
+description: "Eric Gitangu on adding a one-wallet-per-user rule to a document store that may already break it: a partial index that counts duplicates instead of naming them, skips instead of failing the deploy, and never lets the error leak the ids."
+date: "2026-12-17"
+tags: ["Eric Gitangu", "databases", "backend", "architecture"]
+---
+
+I'm Eric Gitangu. Here's a small migration with a general lesson behind it: how to add a uniqueness rule to a collection that has probably been breaking it, without breaking the deploy that adds it, and without the error spilling the very values you're trying to protect.
+
+## One user, how many wallets?
+
+Take a simple rule: a user has one wallet. Everyone assumes it, and the code half-enforces it: the first time we need to credit someone, a helper upserts the wallet row keyed on the user id — find one, or make one. Upsert, so it's safe to call twice. Right?
+
+Not under a race. Two requests that each decide "this user has no wallet yet" at the same instant — a first top-up and a referral credit landing together, say — can both fall through to the insert. Now the user has two wallet rows, and every later read picks one of them more or less by coin toss. Money in the other one is invisible.
+
+The upsert isn't the fix. The database is. One unique index on the owner id and the race is over: the second insert loses, deterministically, with a duplicate-key error the helper can catch and turn back into "load the row that won." Classic.
+
+So you add the index. That's where it gets interesting.
+
+## You can't add a rule the data already breaks
+
+A unique index has an opinion about the data already sitting there: if two rows already share an owner, it refuses to build, and it throws. Fair. But think about where this runs. Say index creation lives in a migration step — the one the deploy runs before the new code goes live. A throw there isn't "we'll fix it later." It's a red deploy.
+
+And the throw is worse than just red. A duplicate-key error is helpful the way a smoke alarm at 3am is helpful: it reads back the offending values so you can go find them. Here those values are user ids. Migration logs are often shipped and retained. The one tool whose whole job is to protect wallet integrity would become the thing that copies user ids into a log aggregator. No thanks.
+
+Two more wrinkles, because production is never clean:
+
+- Not every row in that collection is a user wallet. Some are keyed by a different kind of owner and carry no user id at all. A naive unique index treats "no user id" as a value and collides a whole pile of them against each other on the first build.
+- Someone may have already added the same index by hand during an incident, under a different name. The migration shouldn't wrestle them for it.
+
+## The fix: a belt, not a precondition
+
+The rule I settled on: a unique index that enforces *going forward* is worth having even when it can't be built *today*. So treat it as a belt, not a precondition. The migration tries to add it; if the data isn't ready, it says so plainly and moves on. Duplicates never fail the run, and it never needs a human standing by at deploy time.
+
+Four moves:
+
+1. **Scope it with a partial index.** Constrain only the rows that actually represent a user — the ones whose owner id is present and the right type. Everything else falls outside the index, so "no user id" never collides with "no user id."
+
+2. **Count, don't name.** Before building, run the group-and-having that finds duplicate owners. Zero? Build it. Not zero? Print *how many* duplicate owners exist — never which — plus a one-line query the operator can paste to list them when they're ready to reconcile. The log learns there's a problem. It does not learn whose.
+
+3. **Skip, don't fail.** A non-zero count, or the same key already present under another name, makes the step print a SKIP line and return success. The deploy goes green; the index just isn't there yet. A separate verify step (not shown here) should report it as "not built," so it is never silently forgotten.
+
+4. **Catch the build error too, and keep it quiet.** The pre-count can lose its own race — zero duplicates when you looked, a fresh one by the time you build. So the build is wrapped as well, and a duplicate-key failure there turns into the same SKIP. The raw error, values and all, is never printed.
+
+The tool changes nothing and deletes nothing. Merging two wallets into one is a money decision, and money decisions get a human. The migration's only job is to stop making the problem worse and to tell someone, in counts, that it's there.
+
+## The part that's easy to skip
+
+The test I care about most isn't "the index rejects a duplicate." It's the other one: seed two rows with the same owner, run the step, and assert three things — the run succeeds, the output contains the *number* but not the *id*, and the index was not created. It's a test that an error path stays polite. Those are the tests nobody writes and everybody needs.
+
+The shape travels well past wallets. Any time you add an invariant you've historically let drift, you're serving three audiences at once: the deploy, which must stay green; the operator, who needs to know how big the mess is and how to clean it; and the logs, which must not become the leak. Enforce forward, report backward, fix by hand. The index is the easy part.
+
+Runnable sketch with its tests (illustrative Python, not production code): https://gist.github.com/ericgitangu/12e79372c2bb5514017c378383774cb3
+
+— Eric Gitangu
