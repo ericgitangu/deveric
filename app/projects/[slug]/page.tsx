@@ -17,8 +17,8 @@ import { facet } from "@/lib/projects/taxonomy";
 // ISR: prerender every project at build and regenerate at most every ten
 // minutes, so the view count is up to 10 min stale (once a minute spent a
 // function run per busy minute of the team's CPU hours). `force-static` is
-// what makes // `revalidate` take effect here. @upstash/redis (nodejs platform) hard-codes
-// `cache: "no-store"` on its fetch, and in Next 15 a no-store fetch opts the
+// what makes `revalidate` take effect here. @upstash/redis (nodejs platform)
+// hard-codes `cache: "no-store"` on its fetch, and in Next 15 a no-store fetch opts the
 // route into dynamic rendering. Without this line every visit paid a
 // serverless render plus a Redis round trip (`Cache-Control: private,
 // no-store`, x-vercel-cache MISS). `force-static` does not set fetchCache, so
