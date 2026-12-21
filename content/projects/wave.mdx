@@ -1,34 +1,42 @@
 ---
-title: "Wave Application: Senior ML Engineer (LLM & Voice)"
-description: Submission for Wave's Senior ML Engineer role. A Next.js 16 PWA dashboard, a Rust/PyO3 backend and AWS CDK infrastructure with Bedrock, SageMaker and persistent Upstash Redis submissions.
+title: "Wave: Multilingual Mobile Money Intent and Sentiment Demo"
+description: A demo pipeline for mobile money support messages in 10 languages. Rust and PyO3 on Lambda, an event-driven sentiment step with Claude on Bedrock, and a Next.js 16 PWA to try it.
 date: "2026-02-24"
 repository: ericgitangu/wave
+seoDescription: "Wave: mobile money intent in 10 languages on Rust and PyO3 Lambdas, event-driven Claude sentiment on Bedrock and a Next.js 16 PWA."
 published: true
 languages: [rust, python, typescript]
 frameworks: [nextjs, react, tailwindcss, shadcnui]
 architectures: [serverless, event-driven, pwa]
 ---
 
-An application submission for Wave's Senior ML Engineer (LLM & Voice) position, built across Rust, Python and TypeScript.
+I built this as my application for Wave's Senior ML Engineer (LLM & Voice) role. Instead of sending a document, I shipped a working demo: give it a mobile money request, and it works out the language and the intent, answers in that language, and scores the sentiment in the background. The last step of the deploy pipeline posted my resume to Wave's careers API.
 
-## Architecture
+## What it does
 
-Serverless and event-driven. A **Next.js 16 PWA** dashboard calls API Gateway, which routes to **Rust + PyO3 Lambda** functions. These invoke **Amazon Bedrock** (Claude 3 Haiku for sentiment analysis, Titan for embeddings) and a **SageMaker** endpoint running XLM-RoBERTa for 20-language detection. An **EventBridge** fan-out from the voice API triggers the ML pipeline asynchronously.
+- **Intent from keywords.** A Lambda runs a Rust tokenizer through a PyO3 binding, then Python maps the tokens to one of five intents: check balance, send money, account info, help or greeting. It is a keyword demo, not a trained NLU model.
+- **10 languages.** The Lambda tells Swahili from English. The dashboard's API route adds keyword maps for French, Wolof, Hausa, Yoruba, Amharic, Luganda, Portuguese and Arabic, and replies in the language it detected. If the Lambda can't be reached, the route classifies the message itself, so the demo still answers.
+- **Sentiment off the hot path.** The voice Lambda publishes each message to EventBridge. A second Lambda asks Claude 3.5 Haiku on Amazon Bedrock for sentiment and a category (complaint, inquiry, praise or urgent) and stores the result in DynamoDB. The slower model call never blocks the reply.
+- **Embeddings.** The same Lambda requests a 256-dimension vector for each message from Titan Embeddings V2.
+- **Language detection.** A separate endpoint detects the language with the `langdetect` library inside a Lambda.
+- **Chat assistant.** A chat on the dashboard answers questions about the project and my background, streamed from Claude through the Anthropic API.
 
-## Infrastructure
+## What I built
 
-Four **AWS CDK** stacks (Submission, Voice, Bedrock, SageMaker) manage the backend. Data flows through DynamoDB, S3 and SNS. SageMaker endpoints auto-stop after 59 minutes to keep cost near zero.
+All of it, on my own:
 
-## Dashboard
+- The Rust core and its Python bindings, and the four Lambda handlers.
+- Four AWS CDK stacks (submission, voice, Bedrock and language detection) with DynamoDB, S3, SNS, EventBridge and API Gateway.
+- The Next.js 16 PWA: a voice demo, a status page that probes every backend service, an architecture page, a chat assistant and search with voice input.
+- The pipeline: GitHub Actions for lint, type checks, Rust and Python tests, CDK synth and deploys.
 
-A submissions page with a manual trigger to Wave's API, history persisted in **Upstash Redis**, health probes against every backend service, dynamic OG image generation and offline-first caching.
+## Trading a model for a library
 
-## CI/CD
+Language detection first ran on an XLM-RoBERTa model behind a SageMaker endpoint. An endpoint bills by the hour whether or not anyone uses it, about $86 a month if it is left on. For a demo that was the wrong trade, so I replaced it with the `langdetect` library running inside the Lambda. The call is in-process, and there is nothing left to forget to switch off.
 
-**GitHub Actions** deploys the dashboard to **Fly.io** and the backend via CDK, then submits the resume to Wave's careers API as the last pipeline step.
+## Tech stack
 
-## Tech Stack
-
-- **Backend**: Rust, Python 3.12, PyO3, AWS CDK, Bedrock, SageMaker
-- **Frontend**: React 19, Next.js 16, TypeScript, Tailwind v4, shadcn/ui, Framer Motion
-- **Infra**: DynamoDB, S3, SNS, EventBridge, API Gateway, Upstash Redis, Fly.io
+- **Backend:** Rust, Python 3.12, PyO3, AWS Lambda (Docker images)
+- **ML:** Amazon Bedrock (Claude 3.5 Haiku, Titan Embeddings V2), langdetect, Claude through the Anthropic API for the chat
+- **Frontend:** React 19, Next.js 16, TypeScript, Tailwind v4, shadcn/ui, Framer Motion
+- **Infra:** AWS CDK, DynamoDB, S3, SNS, EventBridge, API Gateway, Upstash Redis
