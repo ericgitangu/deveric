@@ -1,0 +1,58 @@
+---
+published: true
+title: "A deleted project kept its name: soft deletes meet a unique index | Eric Gitangu"
+description: "Eric Gitangu on a bug in AgentPlane: a soft-deleted project still held its slug in a unique index, so creating it again returned a 500. The fix, and two error messages that now say what they know."
+date: "2026-12-21"
+tags: ["Eric Gitangu", "agentplane", "soft delete", "databases", "fastapi", "sqlalchemy", "debugging", "error handling"]
+image: "/og/agentplane-deleted-slug.png"
+---
+
+I'm Eric Gitangu. [AgentPlane](/projects/agent-plane) is my issue tracker with an AI planning team inside it, and it runs as a [live demo](https://agent-plane.ericgitangu.com). This is a bug from it that takes one delete to reach, and what I changed.
+
+## The short version, for everyone
+
+- Delete a project. Create a new one with the same name.
+- The app answers "The backend service is unavailable". The backend was fine.
+- The deleted project was hidden, not gone, and it still owned its name.
+- A deleted project now gives its name up. The same change fixed two error messages that said less than they knew.
+
+## What went wrong, for engineers
+
+Projects are soft-deleted: a delete stamps `deleted_at`, and every read filters on it. Project slugs are unique per workspace, through a unique constraint on `(workspace_id, slug)`.
+
+The constraint knows nothing about `deleted_at`. So:
+
+1. Create a project with the slug `mobile-app`. Fine.
+2. Delete it. The row stays, with `deleted_at` set and the slug still on it.
+3. Create `mobile-app` again. The route first asks whether a live project holds that slug. None does, so it inserts.
+4. The database refuses the insert, because the hidden row still holds the slug. Nothing handled that error, so the API returned a 500 and the web tier showed its generic "The backend service is unavailable".
+
+Two layers each told the truth about a different question. The check asked about live rows. The constraint counted every row.
+
+## The fix: a deleted row gives its slug up
+
+On delete, the project renames its own slug: the old slug, then `--deleted-`, then the first eight hex characters of its id, trimmed to fit the 64-character column. The original slug is free the moment the delete commits, and the deleted row still says what it used to be.
+
+Two details mattered more than the rename itself.
+
+- **Rows deleted before the fix.** They still held their slugs. Create now releases any soft-deleted row that holds the slug it is about to use, in the same transaction. Old rows are repaired the first time someone needs their name, with no backfill to run.
+- **The race the check can't see.** Two requests can both pass the "is it taken?" check and both insert. The constraint stops the second one. That used to be the same 500. Now the service catches the integrity error and rolls back, and the route answers 409 with the same message the check gives.
+
+The other common answer is a partial unique index that covers only live rows. Renaming on delete needed no schema change.
+
+Two tests pin the behaviour. Delete then create returns 201 with a new id. And a row that was soft-deleted the old way no longer blocks its slug.
+
+## Same change: errors that say what they know
+
+Two more places were telling people less than the system knew.
+
+- **"Decomposition failed", for everything.** When an agent failed, the stream sent the same two words whether the model provider was out of credits, busy or unreachable. The service now maps the failure to a short public reason: out of credits, API key rejected, provider busy, model not available, or could not reach the provider. It never forwards the provider's own message. A test feeds it an error that contains a header name and asserts that the header name does not come out.
+- **"Done" after an error.** The server sends a `done` event at the end of every run, a failed one included. The board read `done` as success. It now ignores `done` once a run has already settled, so the error stays on screen.
+
+## What I took from it
+
+- A uniqueness rule and a soft delete have to agree on what "exists" means. Decide it once.
+- A pre-check is a courtesy to the user. The constraint is the rule, so its error is a normal outcome and deserves a handler.
+- An error message should carry what the system knows, and nothing it shouldn't share.
+
+You can replay a run on the [live demo](https://agent-plane.ericgitangu.com), and the full case study is on the [AgentPlane project page](/projects/agent-plane). If soft deletes have bitten you too, I'd like to hear how you settled it.
