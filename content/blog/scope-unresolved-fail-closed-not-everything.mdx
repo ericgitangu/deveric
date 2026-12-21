@@ -1,0 +1,63 @@
+---
+published: true
+title: "A missing scope is not a wildcard: a list that failed open to everything | Eric Gitangu"
+description: "Eric Gitangu on a scoped list endpoint that returned every region's records when it couldn't resolve a filter, and the fix: fail closed to an empty result with a reason, before the read."
+date: "2026-12-21"
+tags: ["Eric Gitangu", "backend", "api-design", "architecture", "defaults"]
+---
+
+I'm Eric Gitangu. I work on backend systems. This is about a read endpoint that answered the wrong question when it couldn't answer the right one, and a one-line class of bug that hides in a lot of "list the things that apply to you" APIs. The change is built and tested on a release-candidate branch. It is not in production yet, and the behaviour below is one the endpoint could have shown, not a reported incident.
+
+## The endpoint
+
+A client app asks the backend a scoped question: which records apply to me? The set depends on where the caller operates — a region. So the endpoint resolves a region first, then returns the records tied to that region.
+
+Resolving the region has a few steps, most-specific first: a region posted with the request, then the caller's stored location, then a softer fallback — an identifier the caller already carries can still map to a region on its own. Any of those is a legitimate way to land on a scope.
+
+## The bug: absence read as "all"
+
+If none of those resolve, the code reached the data read with no region filter set. And a query with no filter is not "no results" — it is "every result." So an unresolved caller got every region's records, not the ones that apply to them. On a mobile client that is a list several times too long, full of entries for places the caller has nothing to do with, and — this is the part that stings — indistinguishable from a correct answer. Nothing errored. The screen just quietly lied.
+
+This is the failure mode of an optional filter: unset means match-all. It is convenient right up until the one path that forgets to set it, and then it fails in the most permissive direction it could.
+
+## Why a normal test never catches it
+
+Every happy-path test sets a region, because that is what a real call does. The unresolved branch only fires for the awkward real-world caller: no location on file, or a country with several regions and none of them picked yet. In a seed database those callers don't exist. So the code reads clean, the tests stay green, and the only way to meet the bug is to be the one account nobody set up.
+
+## The fix: fail closed, with a reason, before the read
+
+The rule I settled on: the absence of a scope is not a wildcard. If I can't resolve a region, I don't fall through to the unfiltered query — I return an explicit empty result with a machine-readable reason, before any data is touched.
+
+That gives the caller three distinguishable answers instead of two:
+
+- resolved a region, so return its records (possibly empty, and that's legitimate);
+- resolved a region but nothing is there, so an empty list with no reason;
+- couldn't resolve a region, so an empty list plus a reason code like `scope_unresolved`.
+
+The reason is the whole point. "Nothing applies to you here" and "we couldn't work out where you are" look identical on the wire if both are just `[]`. The reason code lets a client say "set your region" instead of showing a blank screen, and lets me alert on how often it fires. An older client that ignores the reason still shows an empty list — which is the safe thing to show, not a tour of every region in the system.
+
+Putting the guard before the read matters for two reasons. It means I never issue an unbounded, unfiltered query by accident — the thing that was both wrong and expensive. And the answer is decided by one explainable condition, not by whatever a filterless query happens to return today.
+
+## What it looks like
+
+A generic rewrite — the real code isn't public:
+
+```py
+def list_scoped_records(req, store):
+    region = resolve_region(req)          # posted -> stored -> identifier fallback
+    if region is None:
+        # unresolved scope: fail closed, name why, read nothing
+        return empty_with_reason("scope_unresolved",
+                                 "No region is set for this caller.")
+    return ok(store.find(region=region))  # a real filter, never "all"
+```
+
+`resolve_region` keeps every legitimate fallback it had, including the soft one that maps an identifier to a region. Leniency in *resolving* a scope is fine. What is not fine is letting "I gave up resolving" turn into "so match everything."
+
+## The test that would have seen it
+
+The guard is only worth anything if it runs before the read, so the test asserts exactly that: the unresolved branch returns the empty-with-reason sentinel and reaches it ahead of the data access. A second test pins that the legitimate fallbacks still resolve a region, so the fix didn't make the endpoint stingy in the other direction. Written red-first — without the guard, the "returns everything" path is what fails.
+
+## The takeaway
+
+Any time an optional filter feeds a query, ask what the query does when the filter is missing. If missing means match-all, a single unresolved caller turns a scoped endpoint into a full dump — silently, and only for the callers least likely to be in your test data. Decide the unresolved case on purpose: return nothing, say why, and do it before you read. A missing scope is not a wildcard.
