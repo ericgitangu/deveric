@@ -8,6 +8,11 @@ import { projectPageCount } from "../../order";
 // /projects/page/2 … /projects/page/N. Static, revalidated like page 1 for
 // the view counts; any other number 404s (dynamicParams = false). Page 1 is
 // /projects itself (next.config.mjs redirects /projects/page/1 there).
+// force-static for the same reason as /projects/[slug]: the Redis view-count
+// read is a no-store fetch, which otherwise turns this route into a
+// per-request render and makes `revalidate` a no-op (x-vercel-cache MISS,
+// Cache-Control: private, no-store on every visit).
+export const dynamic = "force-static";
 export const revalidate = 600;
 export const dynamicParams = false;
 
