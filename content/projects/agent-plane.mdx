@@ -21,6 +21,24 @@ Here is one run, step by step. Replay it, and accept a proposal at the end.
 
 <AgentPlanePipeline />
 
+## Try it live
+
+The demo runs at [agent-plane.ericgitangu.com](https://agent-plane.ericgitangu.com). The backend scales to zero, so the first request can take a few seconds.
+
+- **Open to everyone.** Replay the sample run on the landing page (illustrative data, no model call). Open the demo workspace and read a decomposition the agents produced: the sub-issues, their story points, the suggested owners and the acceptance criteria, all still waiting as proposals.
+- **Behind the demo access code.** Creating projects, editing issues and running your own epic through the agents. Every run calls a paid model, so the code keeps spend bounded.
+
+If you want to run your own epic, [get in touch](/contact).
+
+## What I built
+
+I designed and built AgentPlane on my own, end to end:
+
+- The data model and the FastAPI service: workspaces, projects, issues and members on CockroachDB, with an epic stored as an issue that has no parent.
+- The agents service: the LangGraph supervisor, the three workers, their schemas and guards, and the server-sent event stream.
+- The Next.js web app: the board, proposal review, inline editing and export.
+- The deployment: Vercel for the web tier, two scale-to-zero services on Cloud Run, and the trust boundary between them.
+
 ## Engineering approach
 
 - **Three workers, one supervisor, typed state.** A LangGraph `StateGraph` routes a decomposer, then an estimator, then an assigner. Each worker is a pure function from state to delta; the supervisor owns routing and the error path, so a worker can be swapped or tested in isolation without touching the graph.
@@ -30,6 +48,7 @@ Here is one run, step by step. Replay it, and accept a proposal at the end.
 - **An audit trail per run.** Each decomposition writes its input, proposals and duration to a run-history store, and agent-created issues carry an `agent_run_id` back to the run that produced them. The store degrades gracefully: if it is unreachable, history is unavailable and nothing else breaks.
 - **Human decision at the boundary.** Proposals enter as `proposed` and become real work only when a person accepts them. The model suggests; the person decides.
 - **Cost-aware by construction.** Every model run is capped by a per-IP sliding window and a daily total. Both fail closed: a limiter fault returns an error, never a free run. The services deploy scale-to-zero, so there is no idle spend between runs.
+- **A trust boundary in front of the model.** The browser never calls the Python services. It calls Next.js route handlers, which hold a server-side secret and forward only the routes they know. Both services refuse a request without that secret.
 
 ## Honest limits
 
@@ -39,7 +58,7 @@ Scope was deliberate, and the gaps are documented rather than hidden. Authentica
 
 - Python, FastAPI, SQLAlchemy 2.0 async and Pydantic
 - LangGraph supervisor and langchain-anthropic (forced tool use)
-- Next.js 15 App Router, TypeScript and TanStack Query
+- Next.js 16 App Router, React 19, TypeScript and TanStack Query
 - CockroachDB (Postgres-wire relational) and MongoDB for an optional run history
 - Server-sent events, structured JSON logging and OpenTelemetry
 - Docker Compose for local; Vercel and GCP Cloud Run (scale-to-zero) in deployment
