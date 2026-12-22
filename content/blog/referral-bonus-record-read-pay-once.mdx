@@ -1,0 +1,80 @@
+---
+published: true
+title: "Record what you paid, read it one way, pay it once: a referral bonus, straightened | Eric Gitangu"
+description: "Eric Gitangu on a referral bonus where the ledger logged the configured amount instead of the credited one, two screens read the 'used' flag differently, and a payout could pay an already-used entry — and the three small fixes that made it tell the truth and pay once."
+date: "2026-12-22"
+tags: ["Eric Gitangu", "backend", "fintech", "architecture", "ledgers"]
+---
+
+I'm Eric Gitangu. I work on backend systems. This is a cleanup of a small feature on a mobility/fintech platform I work on: the referral bonus that pays someone when a person they referred takes a first ride. No outage, no incident report — just three quiet ways the same bonus had drifted out of sync with itself, and three small changes to make it tell the truth and pay once. The work is built and tested on a release-candidate branch. It is not in production yet, and the behaviour below is one the code could have shown, not a reported incident.
+
+## The feature
+
+A referrer earns a bonus when someone they referred reaches a milestone. Each referrer carries a `history` of the people they brought in. Each entry names the referee, whether the bonus was `used` (that is, credited), and the amount. Two screens read that history — the referrer's own earnings list and a second, referee-facing view. One backend path credits the bonus when the referred person takes their first ride, and writes a row to the wallet ledger.
+
+Three places, one underlying fact. That is where the drift lives.
+
+## Lie #1: the ledger recorded the amount we meant to pay
+
+The wallet ledger row took its amount from a configuration constant — the configured flat bonus — not from the number that was actually credited to the wallet.
+
+As long as those two are equal, nobody notices. The moment a cap, a currency conversion, a proration, or a refused (zero) credit makes them differ, the ledger says one thing and the wallet did another. And a ledger that disagrees with the balance it is supposed to explain is worse than no ledger: reconciliation has no way to tell which number is the real one.
+
+A ledger's one job is to record what moved. So the row records the credited amount, read from the credit itself — not the figure we hoped to pay.
+
+```py
+# Before: the row logs the configured bonus, whatever actually happened.
+ledger.append(type="CREDIT", credit_type="referral",
+              ref_id=referee_id, amount=configured_bonus)   # what we meant
+
+# After: the row logs what was credited.
+credited = credit(configured_bonus)       # may cap, convert, prorate, refuse
+ledger.append(type="CREDIT", credit_type="referral",
+              ref_id=referee_id, amount=credited)           # what moved
+```
+
+## Lie #2: two screens read the same flag two different ways
+
+The `used` flag is stored as a real boolean. One of the two earnings screens compared it to the *string* `"true"` — which a boolean never equals — so credited rows came back blank or stale. The other screen had its own copy of the same logic, with extra guards the first one lacked, a different output key (down to a misspelled field name), and assignment-instead-of-append semantics that quietly kept only the last entry.
+
+Same question — "what did this referral earn?" — answered by two copies that had drifted apart. Whichever one you trusted, the other was wrong in a different way.
+
+The fix is not better guards in each place. It is one reader that owns the shape: it accepts the boolean (and tolerates the legacy string form for old rows), guards missing keys, and returns one `{email, amount}` shape. Both screens call it.
+
+```py
+def referral_entry(row):
+    used = row.get("used")
+    if used is True or used == "true":          # tolerate legacy string rows
+        amount = row.get("amount_earned", "")
+    elif used is False or used == "false":
+        amount = "joined"                        # referred, not yet credited
+    else:
+        amount = ""                              # unknown row: never guess
+    return {"email": row.get("referee_email", ""), "amount": amount}
+```
+
+## Lie #3: the payout trusted the first entry, and could pay twice
+
+The first-ride payout did a second database read for the history, then looked only at `history[0]` — the first entry by position — to decide whether the bonus was used and how much it was. If the entry it cared about was not first in the list, it read the wrong one. And an entry already marked used could be credited a second time.
+
+The fix reads nothing new. It scans the history already in hand for *this* referee's entry, matched by id rather than by array position, and treats "already used" as "already paid":
+
+```py
+def already_paid(history, referee_id):
+    for entry in history or []:
+        if entry.get("reference_id") == referee_id:
+            return bool(entry.get("used"))
+    return False
+```
+
+One read instead of two, the right entry instead of the first one, and a bonus that is paid at most once.
+
+## The throughline
+
+Three small bugs, one shape. Each is a fact that something is supposed to mirror, and doesn't: the ledger mirrored a config value instead of the credit; two screens each mirrored the history their own way; the payout mirrored "already paid?" off a guessed array slot. The fixes are the same move three times — one source of truth, read one way. Record the number that actually moved. Read the flag through one reader. Decide "paid?" by identity, not by position.
+
+## The tests that keep it honest
+
+The unit tests are small: the shared reader against a boolean `used`, the legacy string form, and a row missing its keys; the "already paid" check matching the right referee in either stored shape and treating missing or absent as not paid.
+
+The two tests that matter most are not unit tests at all — they read the source. One asserts that both screens call the shared reader and that neither still contains the old string comparison. The other asserts that the payout reads the history once and no longer issues the second query. Those are the tests that stop the cleanup from quietly growing a third copy of the reader next quarter, which is the only way this kind of drift ever comes back.
