@@ -1,80 +1,80 @@
 ---
 published: true
-title: "Record what you paid, read it one way, pay it once: a referral bonus, straightened | Eric Gitangu"
-description: "Eric Gitangu on a referral bonus where the ledger logged the configured amount instead of the credited one, two screens read the 'used' flag differently, and a payout could pay an already-used entry — and the three small fixes that made it tell the truth and pay once."
+title: "One author for every number: designing a referral bonus around a single source of truth | Eric Gitangu"
+description: "Eric Gitangu on designing a referral bonus around one source of truth: the ledger records the realized amount, one reader serves every screen, and settlement is keyed by identity."
 date: "2026-12-22"
-tags: ["Eric Gitangu", "backend", "fintech", "architecture", "ledgers"]
+tags: ["Eric Gitangu", "backend", "architecture", "ledgers", "testing"]
 ---
 
-I'm Eric Gitangu. I work on backend systems. This is a cleanup of a small feature on a mobility/fintech platform I work on: the referral bonus that pays someone when a person they referred takes a first ride. No outage, no incident report — just three quiet ways the same bonus had drifted out of sync with itself, and three small changes to make it tell the truth and pay once. The work is built and tested on a release-candidate branch. It is not in production yet, and the behaviour below is one the code could have shown, not a reported incident.
+I'm Eric Gitangu. I work on backend systems. This is a design note on a feature that looks too small to design: a referral bonus on a platform with a wallet. Someone refers a person, the person reaches a milestone, the referrer is credited. The rule I design it around: every number should have one author, and everything else should read from it.
 
-## The feature
+## The shape
 
-A referrer earns a bonus when someone they referred reaches a milestone. Each referrer carries a `history` of the people they brought in. Each entry names the referee, whether the bonus was `used` (that is, credited), and the amount. Two screens read that history — the referrer's own earnings list and a second, referee-facing view. One backend path credits the bonus when the referred person takes their first ride, and writes a row to the wallet ledger.
+A referrer carries a list of entries, one per person they brought in. Each entry has a subject id, a settled flag and an amount. Three consumers touch that list: the code that credits the wallet, a ledger that explains the balance, and the screens that show earnings.
 
-Three places, one underlying fact. That is where the drift lives.
+Every place a consumer re-derives that fact is a place it can disagree with the others. The design goal is to shrink that number of places to one.
 
-## Lie #1: the ledger recorded the amount we meant to pay
+## Rule 1: record the realized value, not the intended one
 
-The wallet ledger row took its amount from a configuration constant — the configured flat bonus — not from the number that was actually credited to the wallet.
-
-As long as those two are equal, nobody notices. The moment a cap, a currency conversion, a proration, or a refused (zero) credit makes them differ, the ledger says one thing and the wallet did another. And a ledger that disagrees with the balance it is supposed to explain is worse than no ledger: reconciliation has no way to tell which number is the real one.
-
-A ledger's one job is to record what moved. So the row records the credited amount, read from the credit itself — not the figure we hoped to pay.
+The configured bonus is intent. The credited amount is what happened, after a cap, a currency conversion, a proration or a refused credit. The ledger exists to explain the balance, so it records the second one.
 
 ```py
-# Before: the row logs the configured bonus, whatever actually happened.
-ledger.append(type="CREDIT", credit_type="referral",
-              ref_id=referee_id, amount=configured_bonus)   # what we meant
+# Intent: correct only while nothing ever caps, converts or refuses.
+ledger.append(kind="credit", subject=subject_id, amount=configured_bonus)
 
-# After: the row logs what was credited.
-credited = credit(configured_bonus)       # may cap, convert, prorate, refuse
-ledger.append(type="CREDIT", credit_type="referral",
-              ref_id=referee_id, amount=credited)           # what moved
+# Effect: always explains the balance it sits next to.
+credited = wallet.credit(configured_bonus)   # may cap, convert, prorate or refuse
+if credited > 0:
+    ledger.append(kind="credit", subject=subject_id, amount=credited)
 ```
 
-## Lie #2: two screens read the same flag two different ways
+A side benefit: configuration can change later without rewriting history, because history never depended on it.
 
-The `used` flag is stored as a real boolean. One of the two earnings screens compared it to the *string* `"true"` — which a boolean never equals — so credited rows came back blank or stale. The other screen had its own copy of the same logic, with extra guards the first one lacked, a different output key (down to a misspelled field name), and assignment-instead-of-append semantics that quietly kept only the last entry.
+## Rule 2: one reader per derived view
 
-Same question — "what did this referral earn?" — answered by two copies that had drifted apart. Whichever one you trusted, the other was wrong in a different way.
+When two screens turn the same stored row into display data, there are two parsers. Stored data can be non-uniform: a flag may be a boolean in some rows and a string in others, and a key may be optional. Each parser handles some of that and not the rest, and over time they disagree in small ways.
 
-The fix is not better guards in each place. It is one reader that owns the shape: it accepts the boolean (and tolerates the legacy string form for old rows), guards missing keys, and returns one `{email, amount}` shape. Both screens call it.
+Put the interpretation in one function that owns the output shape, tolerates the older encodings, and returns a conservative result for anything it cannot classify. Screens call it. Neither keeps a copy.
 
 ```py
-def referral_entry(row):
-    used = row.get("used")
-    if used is True or used == "true":          # tolerate legacy string rows
-        amount = row.get("amount_earned", "")
-    elif used is False or used == "false":
-        amount = "joined"                        # referred, not yet credited
+def settled_flag(value):
+    return value is True or value == "true"       # the one place the flag is interpreted
+
+def earnings_row(entry):
+    settled = entry.get("settled")
+    if settled_flag(settled):                     # tolerates the older string form
+        amount = entry.get("amount", "")
+    elif settled is False or settled == "false":
+        amount = "pending"
     else:
-        amount = ""                              # unknown row: never guess
-    return {"email": row.get("referee_email", ""), "amount": amount}
+        amount = ""                               # unknown shape: show nothing, never guess
+    return {"who": entry.get("who", ""), "amount": amount}
 ```
 
-## Lie #3: the payout trusted the first entry, and could pay twice
+## Rule 3: settle by identity, from state you already hold
 
-The first-ride payout did a second database read for the history, then looked only at `history[0]` — the first entry by position — to decide whether the bonus was used and how much it was. If the entry it cared about was not first in the list, it read the wrong one. And an entry already marked used could be credited a second time.
-
-The fix reads nothing new. It scans the history already in hand for *this* referee's entry, matched by id rather than by array position, and treats "already used" as "already paid":
+"Has this subject already been settled?" should be answered by looking the subject up by id in the entries already in hand. Not by position in the list, and not by a second query for the same collection. Position encodes an ordering assumption nothing guarantees. A second read opens a window in which two views of the same data can differ.
 
 ```py
-def already_paid(history, referee_id):
-    for entry in history or []:
-        if entry.get("reference_id") == referee_id:
-            return bool(entry.get("used"))
-    return False
+# settled_flag is the same helper the reader uses
+def find_entry(entries, subject_id):
+    return next((e for e in entries or [] if e.get("subject") == subject_id), None)
+
+def is_settled(entries, subject_id):
+    entry = find_entry(entries, subject_id)
+    return bool(entry) and settled_flag(entry.get("settled"))
 ```
 
-One read instead of two, the right entry instead of the first one, and a bonus that is paid at most once.
+An in-memory check like this decides what to do; it does not make two concurrent workers safe. For that, the check and the transition have to be one atomic step in the store, for example a conditional update on the settled flag. Identity stays the key, and the store enforces the transition.
 
-## The throughline
+## Tests that read structure
 
-Three small bugs, one shape. Each is a fact that something is supposed to mirror, and doesn't: the ledger mirrored a config value instead of the credit; two screens each mirrored the history their own way; the payout mirrored "already paid?" off a guessed array slot. The fixes are the same move three times — one source of truth, read one way. Record the number that actually moved. Read the flag through one reader. Decide "paid?" by identity, not by position.
+The unit tests are small: the reader against a boolean flag, the older string and a row with missing keys; the lookup finding the right entry whatever the order.
 
-## The tests that keep it honest
+The more useful tests read source. One asserts that the credit path never indexes the entries list. In a real codebase the same idea extends to the screens: assert that each one goes through the shared reader and none defines its own. A divergence often starts as a copy, so a cheap guard is a test that fails when a known copy pattern appears. It cannot catch every copy, but it catches the usual ones.
 
-The unit tests are small: the shared reader against a boolean `used`, the legacy string form, and a row missing its keys; the "already paid" check matching the right referee in either stored shape and treating missing or absent as not paid.
+## Refactor or optimization, same shape
 
-The two tests that matter most are not unit tests at all — they read the source. One asserts that both screens call the shared reader and that neither still contains the old string comparison. The other asserts that the payout reads the history once and no longer issues the second query. Those are the tests that stop the cleanup from quietly growing a third copy of the reader next quarter, which is the only way this kind of drift ever comes back.
+None of this depends on when you reach it. Applied to existing code it is a refactor. Applied to a new design, it is just the design. Even framed as an optimization it holds: one read instead of two, one parser instead of two, one record of what moved. The reason to want it is the same in every case, which is fewer places for a fact to be wrong.
+
+Companion snippet with tests: https://gist.github.com/ericgitangu/7d7cb407117f12a11ae7ae01442b47d3
