@@ -1,0 +1,59 @@
+---
+published: true
+title: "One ENV line broke pip, apt and cargo: a Rust and PyO3 Lambda image build | Eric Gitangu"
+description: "Eric Gitangu on a build bug in Wave: a global LD_LIBRARY_PATH in a Dockerfile made pip, apt and cargo load the wrong system libraries. The fix, the maturin pin and the architecture mismatch behind two 500s."
+date: "2026-12-22"
+tags: ["Eric Gitangu", "wave", "docker", "rust", "pyo3", "aws lambda", "maturin", "debugging"]
+image: "/og/wave-lambda-image-build.png"
+---
+
+I'm Eric Gitangu. [Wave](/projects/wave) is my demo pipeline for mobile money support messages: a Rust tokenizer bound to Python with PyO3, running on AWS Lambda as a Docker image. This is the build bug behind two failing endpoints, and what I changed.
+
+## The short version, for everyone
+
+- Two API endpoints, `/voice` and `/detect-language`, were answering 500.
+- The application code was fine. The trail led to the container image both of them run from.
+- One line in the Dockerfile made the build tools load the wrong system libraries.
+- The fix was to give that setting to the one command that needs it, not to the whole build.
+
+## What went wrong, for engineers
+
+The image is a two-stage build. Stage one starts from `rust:1.85-bookworm`, which is Debian. It copies Python 3.12 out of the Lambda base image, which is Amazon Linux, into `/var/lang`, and builds the wheel with maturin. Stage two is the Lambda runtime with that wheel installed.
+
+To let maturin find that Python, the builder stage had two global lines:
+
+```dockerfile
+ENV PATH="/var/lang/bin:${PATH}"
+ENV LD_LIBRARY_PATH="/var/lang/lib:${LD_LIBRARY_PATH}"
+```
+
+`ENV` applies to every process in every later step. So the Amazon Linux libraries under `/var/lang/lib` shadowed Debian's own `libssl` and `libstdc++`, for tools that have nothing to do with Python:
+
+1. `pip install "maturin[patchelf]"` failed, because pip's `_ssl` module broke.
+2. `apt` and `dpkg` broke the same way.
+3. So did `cargo`.
+
+A second problem sat on top of the first. The image was built for amd64, and the language detection function was declared arm64. Lambda reports that mismatch as `Runtime.InvalidEntrypoint`. Building the amd64 image under emulation on an arm64 host did not help either: it failed at the same `pip install maturin` step.
+
+## The fix: scope the variable to one command
+
+- **No global library path.** `PATH` and `LD_LIBRARY_PATH` now sit on the `maturin build` command alone. That is the one step that has to find and link `libpython3.12`.
+- **maturin from cargo.** maturin is a Rust tool, so `cargo install --locked maturin --version 1.11.5` installs it without pip. `patchelf` comes from apt.
+- **A pin with its reason.** The builder has rustc 1.85. maturin 1.16 and later need rustc 1.89, so the pin is the newest release that still builds here. `--locked` matters too: without it, cargo resolves maturin's dependencies to newer releases that need rustc 1.88 or later.
+- **One architecture.** The shared image is now built for arm64, and the three functions that run it (voice, sentiment and language detection) are declared arm64 to match.
+
+```dockerfile
+RUN PATH="/var/lang/bin:${PATH}" LD_LIBRARY_PATH="/var/lang/lib" \
+    maturin build --release --features extension-module --interpreter python3.12
+```
+
+One loose end is written down in the commit. A fourth stack still declares x86_64 against the shared image. It is not deployed, and it has to be reconciled before anyone runs a deploy of everything.
+
+## What I took from it
+
+- `ENV` in a Dockerfile is global. If one command needs a variable, give it to that command.
+- Copying a runtime from one distro into another works until its libraries land on the default search path.
+- An image has one architecture. Every function that runs it has to declare the same one.
+- A version pin without its reason gets "fixed" by the next person. Write the reason next to the pin.
+
+The full case study is on the [Wave project page](/projects/wave). If a library path has broken a build of yours, I'd like to hear how you caught it.

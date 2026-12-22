@@ -2,6 +2,7 @@
 title: "Wave: Multilingual Mobile Money Intent and Sentiment Demo"
 description: A demo pipeline for mobile money support messages in 10 languages. Rust and PyO3 on Lambda, an event-driven sentiment step with Claude on Bedrock, and a Next.js 16 PWA to try it.
 date: "2026-02-24"
+url: "https://wave.ericgitangu.com"
 repository: ericgitangu/wave
 seoDescription: "Wave: mobile money intent in 10 languages on Rust and PyO3 Lambdas, event-driven Claude sentiment on Bedrock and a Next.js 16 PWA."
 published: true
@@ -10,13 +11,21 @@ frameworks: [nextjs, react, tailwindcss, shadcnui]
 architectures: [serverless, event-driven, pwa]
 ---
 
-I built this as my application for Wave's Senior ML Engineer (LLM & Voice) role. Instead of sending a document, I shipped a working demo: give it a mobile money request, and it works out the language and the intent, answers in that language, and scores the sentiment in the background. The last step of the deploy pipeline posted my resume to Wave's careers API.
+I built this as my application for Wave's Senior ML Engineer (LLM & Voice) role. Instead of sending a document, I shipped a working demo: give it a mobile money request, and it works out the language and the intent, answers in that language, and scores the sentiment in the background.
+
+## Try it live
+
+The demo runs at [wave.ericgitangu.com/voice-demo](https://wave.ericgitangu.com/voice-demo). No sign-in is needed.
+
+- **Type or tap a command.** The page lists five sample commands in each of ten languages: English, Swahili, French, Wolof, Hausa, Yoruba, Amharic, Luganda, Portuguese and Arabic. Each one comes back with the language, the intent, a confidence score, the round-trip time and a reply in that language.
+- **Speak one.** Speech-to-text runs in your browser, so the languages on offer depend on the browser. Wolof is typed only.
+- **Balances are sample data.** Nothing connects to a real account.
 
 ## What it does
 
-- **Intent from keywords.** A Lambda runs a Rust tokenizer through a PyO3 binding, then Python maps the tokens to one of five intents: check balance, send money, account info, help or greeting. It is a keyword demo, not a trained NLU model.
-- **10 languages.** The Lambda tells Swahili from English. The dashboard's API route adds keyword maps for French, Wolof, Hausa, Yoruba, Amharic, Luganda, Portuguese and Arabic, and replies in the language it detected. If the Lambda can't be reached, the route classifies the message itself, so the demo still answers.
-- **Sentiment off the hot path.** The voice Lambda publishes each message to EventBridge. A second Lambda asks Claude 3.5 Haiku on Amazon Bedrock for sentiment and a category (complaint, inquiry, praise or urgent) and stores the result in DynamoDB. The slower model call never blocks the reply.
+- **Intent from keywords.** A keyword classifier in the dashboard's API route decides the language and one of five intents: check balance, send money, account info, help or greeting. It covers all ten languages and has its own test suite in CI. It is a keyword demo, not a trained NLU model.
+- **A Rust core on Lambda.** Each message also goes to a Lambda that runs a Rust tokenizer through a PyO3 binding. That tokenizer only tells Swahili from English, so the demo does not show its label. The call is there to start the backend path below.
+- **Sentiment off the hot path.** The voice Lambda publishes each message to EventBridge. A second Lambda asks Claude Haiku 4.5 on Amazon Bedrock for sentiment and a category (complaint, inquiry, praise or urgent) and stores the result in DynamoDB. The slower model call never blocks the reply.
 - **Embeddings.** The same Lambda requests a 256-dimension vector for each message from Titan Embeddings V2.
 - **Language detection.** A separate endpoint detects the language with the `langdetect` library inside a Lambda.
 - **Chat assistant.** A chat on the dashboard answers questions about the project and my background, streamed from Claude through the Anthropic API.
@@ -27,8 +36,8 @@ All of it, on my own:
 
 - The Rust core and its Python bindings, and the four Lambda handlers.
 - Four AWS CDK stacks (submission, voice, Bedrock and language detection) with DynamoDB, S3, SNS, EventBridge and API Gateway.
-- The Next.js 16 PWA: a voice demo, a status page that probes every backend service, an architecture page, a chat assistant and search with voice input.
-- The pipeline: GitHub Actions for lint, type checks, Rust and Python tests, CDK synth and deploys.
+- The Next.js 16 PWA: a voice demo, a status page that probes the services it can reach and marks the private ones unknown, an architecture page, a chat assistant and search with voice input.
+- The CI pipeline: GitHub Actions for lint, type checks, Rust, Python and classifier tests, CDK synth and a build of the Lambda image.
 
 ## Trading a model for a library
 
@@ -37,6 +46,6 @@ Language detection first ran on an XLM-RoBERTa model behind a SageMaker endpoint
 ## Tech stack
 
 - **Backend:** Rust, Python 3.12, PyO3, AWS Lambda (Docker images)
-- **ML:** Amazon Bedrock (Claude 3.5 Haiku, Titan Embeddings V2), langdetect, Claude through the Anthropic API for the chat
+- **ML:** Amazon Bedrock (Claude Haiku 4.5, Titan Embeddings V2), langdetect, Claude through the Anthropic API for the chat
 - **Frontend:** React 19, Next.js 16, TypeScript, Tailwind v4, shadcn/ui, Framer Motion
 - **Infra:** AWS CDK, DynamoDB, S3, SNS, EventBridge, API Gateway, Upstash Redis
