@@ -6,11 +6,11 @@ date: "2026-12-23"
 tags: ["Eric Gitangu", "backend", "api-design", "architecture", "patch-semantics"]
 ---
 
-I'm Eric Gitangu. I work on backend systems. This is a design note on a bug class that lives in almost every "edit" screen once the form grows past a handful of optional fields. The change behind it is built and tested on a release-candidate branch — not in production yet, and the behaviour below is one such a form can show, not a reported incident.
+I'm Eric Gitangu. I work on backend systems. This is a design note on a bug class that turns up in edit screens once the form grows past a handful of optional fields. The change behind it is built and tested on a branch, not in production yet. This is not a report of an incident; it is what a form like this can do.
 
 ## The setup
 
-An admin opens a settings record and changes one field. A rounding mode, say, on a record that also carries a dozen other optional settings: a couple of multipliers, some toggles, a free-text note. They change the one field and hit Save.
+An admin opens a settings record and changes one field. A theme, say, on a record that also carries a dozen other optional settings: a page size, some toggles, a free-text note. They change the one field and hit Save.
 
 What should Save send? The easy answer — "the whole form" — is where the trouble starts.
 
@@ -21,7 +21,7 @@ Two forms of the same mistake:
 1. The form posts every field it has a widget for. But the detail read it was built from never carried some of those fields — they were stored once, by another screen or an older client, and this form doesn't know about them. The widgets render empty, Save posts them as empty, and fields the admin never looked at are quietly blanked.
 2. The form posts only what it loaded, but the write side treats a missing key the same as an empty value. "Not sent" and "sent as empty" collapse into one, so you can't tell *leave it alone* from *clear it*.
 
-Both have the same shape: *absence* is being read as *a value* — usually null or empty. Nothing errors. The record just loses settings nobody chose to remove, and you find out when something downstream reads a field that used to be there.
+Both have the same shape: *absence* is being read as *a value* — usually null or empty. Nothing errors. The record just loses settings nobody chose to remove, and you'd find out when something downstream reads a field that used to be there.
 
 ## Three states, not two
 
@@ -31,7 +31,7 @@ A field in a partial update is not a boolean of present/absent. It has three sta
 - **a value** — set it to that value.
 - **explicitly cleared** — the caller *is* speaking about this field, and the answer is "none." Unset it.
 
-The whole bug is collapsing the first and third. "Unchanged" and "cleared" look identical if your only tool is "is the field empty?", so you have to make them different on the wire and different in the merge.
+"Unchanged" and "cleared" look identical if your only tool is "is the field empty?", so they have to differ on the wire and in the merge.
 
 ## The merge
 
@@ -55,12 +55,12 @@ Keys absent from `patch` are never visited, so "leave alone" is the default and 
 
 ## The wire
 
-A Python sentinel doesn't survive JSON, so the three states need an encoding. Two common ones:
+A sentinel object doesn't survive JSON, so the three states need an encoding. Two common ones:
 
 - **null means clear, absent means leave alone.** This is JSON Merge Patch (RFC 7396): a member set to `null` is removed, a member left out is untouched. Clean — as long as `null` is never itself a legal stored value for a field. The moment it is, you've overloaded it.
-- **an explicit clear token.** Keep `null` and absent both meaning "leave alone," and carry a small marker — `{"field": {"op": "clear"}}` or a reserved tombstone — for the delete. More verbose, but `null` stays a value you can store.
+- **an explicit clear token.** Absent means leave alone, `null` is an ordinary value you can store, and a small marker (`{"field": {"op": "clear"}}` or a reserved tombstone) carries the delete. More verbose, but `null` stays storable.
 
-The one encoding to refuse is the one the bug started with: an empty string standing in for "clear," while that same empty string is also what an untouched empty field serializes to. That's the collision, dressed up.
+The one encoding to refuse is an empty string standing in for "clear" while that same empty string is also what an untouched empty field serializes to. Those two cases can't be told apart.
 
 ## The form's job
 
@@ -77,33 +77,36 @@ def build_patch(original: dict, edited: dict, loaded_keys: set) -> dict:
     return patch
 ```
 
-Two rules do the work. Iterate only the keys the form loaded, so a field it never knew about can never appear in the patch and can never clobber. And include a key only when it changed, so Save is a diff, not a snapshot.
+Two rules do the work. Iterate only the keys the form loaded, so a field it never knew about can never appear in the patch. And include a key only when it changed, so Save is a diff, not a snapshot.
 
-## The test that would have caught it
+One policy choice is baked in: an emptied field becomes an explicit clear, so this form can never save a literal empty string. If you need to store `""` as a value, change that line.
+
+## The test that catches it
 
 The bug is invisible to a test that only checks the field you changed. It needs a test that asserts about the fields you *didn't*:
 
 ```py
 def test_unchanged_field_is_not_in_the_patch():
-    original = {"rounding": "up", "multiplier": 1.5, "note": "keep me"}
-    edited   = {"rounding": "off", "multiplier": 1.5, "note": "keep me"}
-    patch = build_patch(original, edited, {"rounding", "multiplier", "note"})
-    assert patch == {"rounding": "off"}          # nothing else travels
+    original = {"theme": "light", "page_size": 25, "note": "keep me"}
+    edited   = {"theme": "dark", "page_size": 25, "note": "keep me"}
+    patch = build_patch(original, edited, {"theme", "page_size", "note"})
+    assert patch == {"theme": "dark"}          # nothing else travels
 
 def test_a_field_the_form_never_loaded_cannot_clobber():
-    original = {"rounding": "up"}                 # form never loaded "legacy_flag"
-    patch = build_patch(original, dict(original), {"rounding"})
-    assert "legacy_flag" not in patch
+    original = {"theme": "light", "legacy_flag": "on"}   # form never loaded "legacy_flag"
+    edited   = {"theme": "dark"}                          # so it comes back missing
+    patch = build_patch(original, edited, {"theme"})
+    assert patch == {"theme": "dark"}                     # legacy_flag is not in the patch
 
 def test_cleared_and_empty_are_distinguishable():
     assert apply_update({"note": "x"}, {"note": CLEAR}) == {}            # cleared
     assert apply_update({"note": "x"}, {"note": ""})   == {"note": ""}  # set to empty
 ```
 
-That last pair is the whole post in three lines: clearing and emptying are different operations, and the system has to be able to say which one happened.
+That last pair is the point: clearing and emptying are different operations, and the system has to be able to say which one happened.
 
 ## The cost
 
 Three states is more bookkeeping than "post the form." You carry a sentinel (or a wire encoding) through a layer that would rather deal in plain values, and every field now has to decide whether empty means `""` or means gone. The payoff is that Save stops being destructive by default: the only fields that change are the ones someone chose to change, and a screen that doesn't know about a setting can no longer delete it.
 
-That's the rule I'd keep: in a partial update, make absence mean *nothing* — in the strict sense. Not null, not empty, not a default. Nothing.
+The rule I'd keep: in a partial update, absence means "not mentioned" and nothing else.
