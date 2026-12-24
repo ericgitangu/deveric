@@ -1,0 +1,57 @@
+---
+published: true
+title: "A redirect is not the resource: the links, the og:image and the 404 list that trusted an alias | Eric Gitangu"
+description: "Eric Gitangu on a landing page whose portal links, og:image and client-side 404 allow-list all pointed at alias paths the edge only 301-redirects — invisible to humans, broken for crawlers and string matchers — and the fix: emit the canonical path, keep the alias redirecting, pin it with a test."
+date: "2026-12-24"
+tags: ["Eric Gitangu", "frontend", "web-architecture", "seo", "architecture"]
+---
+
+I'm Eric Gitangu. I build and ship web apps. This is a design note about a bug that every link on a page can carry at once while every human still clicks through fine. The change behind it is built and tested on a release-candidate branch, not in production yet. It isn't an incident report — it's what a page like this does when a redirect gets mistaken for an address.
+
+## The setup
+
+A product serves a handful of single-page apps behind clean URL prefixes — an operations console at `/app/`, a couple of role-specific portals at `/portal/`, and so on. In front of them sits a static landing page: portal cards, a few Open Graph tags for link previews, and a tiny script that bounces unknown paths to a 404.
+
+At some point those apps had uglier paths — `/app-spa/`, `/portal-spa/` — and the clean ones were added later as the public URLs. The edge was told to keep the old ones working: `/app-spa/` → 301 → `/app/`. Normal housekeeping. Old bookmarks keep working, new links are clean.
+
+The landing page never got the memo. Its links, its og:image, and its 404 allow-list were all still written against the `-spa` aliases.
+
+## Why nobody noticed
+
+Because in a browser it's invisible. You click a portal card pointing at `/portal-spa/`, the edge answers 301, the browser follows it to `/portal/`, the app loads. One extra round trip you will never feel. Every manual click-through passed. The links "worked."
+
+A redirect is a great liar that way. It makes a wrong URL behave like a right one for exactly the audience that clicks — and only that audience.
+
+## What actually broke
+
+Three things that don't click, and so don't follow redirects, or that compare the path as a plain string:
+
+**1. The og:image.** Link-preview crawlers — the thing that renders the little card when you paste a URL into a chat or a social app — fetch the image URL you hand them. Plenty of them won't follow a 301 on an asset; they take the 200 or they take nothing. Ours pointed at `/app-spa/opengraph-image.png`, so the share card came up blank. For a page whose whole job that week was to be *found and shared*, the preview image was quietly pointing at an address that only existed as a redirect. (Yes: the SEO push shipped with an SEO bug. I laughed too, eventually.)
+
+**2. The client-side 404 interceptor.** The landing page carried a little guard: if the current path isn't root or a known app prefix, send it to the 404. The allow-list of "known prefixes" listed only the `-spa` aliases. So a visitor who landed on the *real* `/app/` — the canonical path, the one every clean link now used — was judged unknown and bounced to a fake 404. The page would 404 the exact URLs it was meant to send people to. It hadn't bitten yet only because most traffic still arrived through the aliases.
+
+**3. The two of them disagreeing.** The links said one thing; the guard believed another. That kind of split is where the next bug lives even after you fix the visible one.
+
+## The fix
+
+Three moves, and one of them is a *don't*:
+
+- **Point every outbound reference at the canonical path.** Links, the og:image, any absolute URL the page emits. The canonical path is the resource; the alias is just a courtesy the edge extends.
+- **Teach the string matcher both.** The 404 allow-list now lists the canonical prefixes *and* keeps the old `-spa` ones. This is the part that's easy to get wrong: once you stop *emitting* the alias, you're tempted to drop it everywhere. Don't. A real bookmark or an old inbound link still arrives on `/app-spa/`, and you want that to reach the edge's redirect — not your own page's fake 404 firing before the redirect ever gets a chance. The alias stays *known*; it just stops being something you *generate*.
+- **Pin it with a test that reads what ships.** Not the source that builds the page — the built artifact. A test that opens the shipped HTML, pulls every same-origin `href` and the og:image, and asserts none of them contain the alias suffix, and that the 404 allow-list knows the canonical prefixes. If a future edit reintroduces an alias link, the test says so before a crawler does.
+
+## The throughline
+
+A 301 answers "can I reach it?" It does not answer "what is it?" Those are different questions, and different audiences ask them:
+
+- **Humans and real browsers** ask *can I reach it* — and a redirect says yes.
+- **Crawlers, unfurlers, preloaders, health checks** fetch what you literally wrote, usually without following the redirect.
+- **Your own string matchers** — client routers, 404 allow-lists, CSP source lists, analytics path rules, cache keys — compare the literal path. To them an alias and its target are two unrelated strings.
+
+So the rule I'd write on the wall: *the canonical path is the resource; a redirect is a convenience, never an identity.* Anything you embed, emit, or compare uses the canonical form. Anything you only need to keep *reachable* stays in the redirect table, and in the matchers that have to recognize inbound traffic — and nowhere else.
+
+The humans were fine the whole time. It was the robots — the crawlers, and our own guard clause — that were reading what we actually wrote. They usually are.
+
+---
+
+*A runnable, dependency-free version of the pattern — the page, the 404 guard, and the test that reads the shipped HTML — is [on GitHub](https://gist.github.com/ericgitangu/1a1057fced32488a93d96927c4f66fe7).*
