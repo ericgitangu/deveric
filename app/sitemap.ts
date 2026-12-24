@@ -1,14 +1,11 @@
 import type { MetadataRoute } from "next";
-import { headers } from "next/headers";
 import { allPosts, allProjects } from "contentlayer/generated";
-import { staticPageParams } from "@/lib/pagination";
-import { projectPageCount } from "./projects/order";
-import { postPageCount } from "./blog/posts";
+import { SITE_URL } from "@/lib/seo";
 
-// Render at request time so URLs match whichever host served the sitemap —
-// the canonical is developer.ericgitangu.com but the host header is whatever
-// Vercel routes through. Cross-host sitemap entries get rejected by Google.
-export const dynamic = "force-dynamic";
+// Static: built once per deploy, every URL on the canonical host. Posts and
+// projects only change with a deploy, so nothing here needs a function run.
+// Other hosts (*.vercel.app aliases, previews) are noindex via
+// next.config.mjs and are never submitted to a search engine.
 
 type StaticEntry = {
 	path: string;
@@ -30,16 +27,8 @@ const staticPages: StaticEntry[] = [
 	{ path: "/terms", changeFrequency: "yearly", priority: 0.2 },
 ];
 
-// Next 15: headers() is async.
-async function resolveBase(): Promise<string> {
-	const h = await headers();
-	const host = h.get("x-forwarded-host") ?? h.get("host") ?? "developer.ericgitangu.com";
-	const proto = h.get("x-forwarded-proto") ?? "https";
-	return `${proto}://${host}`;
-}
-
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-	const base = await resolveBase();
+export default function sitemap(): MetadataRoute.Sitemap {
+	const base = SITE_URL;
 	// Published projects only (unpublished MDX used to leak in via fs scan).
 	// lastModified from frontmatter `date`: file mtime on Vercel is the clone
 	// time, so it changed every deploy and told Google nothing.
@@ -52,16 +41,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 			priority: 0.7,
 		}));
 
-	// Listing pages 2+ (page 1 is the listing URL above). They are thin
-	// navigation pages, so they rank below the content they link to.
-	const listingPages: MetadataRoute.Sitemap = [
-		...staticPageParams(projectPageCount()).map(({ page }) => `/projects/page/${page}`),
-		...staticPageParams(postPageCount()).map(({ page }) => `/blog/page/${page}`),
-	].map((path) => ({
-		url: `${base}${path}`,
-		changeFrequency: "weekly" as const,
-		priority: 0.4,
-	}));
+	// Listing pages 2+ (/projects/page/N, /blog/page/N) are left out on
+	// purpose: they are navigation, reachable from the listings' prev/next
+	// links, and every page they link to is already listed here.
 
 	return [
 		...staticPages.map((p) => ({
@@ -69,7 +51,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 			changeFrequency: p.changeFrequency,
 			priority: p.priority,
 		})),
-		...listingPages,
 		...projectEntries,
 		...allPosts
 			.filter((p) => p.published)

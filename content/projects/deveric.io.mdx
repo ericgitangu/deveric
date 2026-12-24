@@ -132,7 +132,7 @@ Canvas rendering on a 20px grid. The canvas is 300px on mobile, 350px on tablet 
 
 # SEO and structured data
 
-JSON-LD is generated per page type (`Person`, `WebSite`, `ProfilePage`, `BreadcrumbList`, `ItemList`, `BlogPosting`, `AboutPage`) and injected as `<script type="application/ld+json">`, with no third-party SEO library. Open Graph and Twitter tags are set per page through Next.js 15 metadata, and every route sets its own canonical. Share cards are generated `opengraph-image` routes. The sitemap is rendered per request so its URLs match the serving host. Other hosts (such as `*.vercel.app` aliases) send `X-Robots-Tag: noindex`. `/privacy` and `/terms` say plainly what the site and the Discord bot store, and for how long.
+JSON-LD is generated per page type (`Person`, `WebSite`, `ProfilePage`, `BreadcrumbList`, `ItemList`, `BlogPosting`, `AboutPage`) and injected as `<script type="application/ld+json">`, with no third-party SEO library. Open Graph and Twitter tags are set per page through Next.js 15 metadata, and every route sets its own canonical. Share cards are generated `opengraph-image` routes. The sitemap and `robots.txt` are static files built at deploy from the canonical address. Other hosts (such as `*.vercel.app` aliases) send `X-Robots-Tag: noindex`. `/privacy` and `/terms` say plainly what the site and the Discord bot store, and for how long.
 
 # Search: instant keyword results, then results by meaning
 

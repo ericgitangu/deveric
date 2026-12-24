@@ -88,7 +88,7 @@ The Dev Tip card (`TipFetcher`, data in `app/data/tips.json` via `/api/tips`) ho
 
 ### SEO and structured data
 
-Schema.org JSON-LD for `Person`, `WebSite`, `ProfilePage`, `BreadcrumbList`, `ItemList`, `AboutPage`. Open Graph and Twitter tags come from per-page `generateMetadata`, with no third-party SEO library. Every route sets its own canonical. Paginated listings get their own canonical URLs and sitemap entries, and `/…/page/1` redirects to the listing. Hosts other than `developer.ericgitangu.com` (for example `*.vercel.app`) send `X-Robots-Tag: noindex`.
+Schema.org JSON-LD for `Person`, `WebSite`, `ProfilePage`, `BreadcrumbList`, `ItemList`, `AboutPage`. Open Graph and Twitter tags come from per-page `generateMetadata`, with no third-party SEO library. Every route sets its own canonical. Paginated listings get their own canonical URLs and stay out of the sitemap, and `/…/page/1` redirects to the listing. `robots.txt` and `sitemap.xml` are static files built from the canonical address. Hosts other than `developer.ericgitangu.com` (for example `*.vercel.app`) send `X-Robots-Tag: noindex`.
 
 ### Search: keyword results first, then results by meaning
 
