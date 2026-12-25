@@ -1,0 +1,104 @@
+---
+published: true
+title: "Half a write is not a failure: telling the truth when an operation can't be atomic | Eric Gitangu"
+description: "Eric Gitangu on three small primitives for operations that can't be atomic or exact — a resumable partial result, a floor count that says 'at least N', and a 409 that names what saved and what didn't."
+date: "2026-12-25"
+tags: ["Eric Gitangu", "backend", "api-design", "architecture", "reliability"]
+---
+
+I'm Eric Gitangu. I work on backend systems and the internal tools that sit on top of them. This is a design note on a family of bugs that appear the moment an operation stops being able to finish in one clean step. The changes behind it were built and tested on a release-candidate branch, not in production yet. This is not a report of an incident; it's a pattern I keep reaching for.
+
+## The operation that can't be atomic
+
+Three things an admin interface does all the time:
+
+- change the status of a few hundred rows at once,
+- show how many items match a filter,
+- save a record that also carries an attached policy.
+
+Each one has a comfortable lie built in. The bulk change wants to say "done." The count wants to show a confident number. The save wants to return 200. And each lie is one slow network, one server cap, or one half-committed write away from being wrong.
+
+The honest version is less tidy and much easier to live with: an operation that can't be atomic or exact should report *what actually happened*, in a shape the caller can act on. Here are three primitives I use for that.
+
+## 1. The resumable partial
+
+A bulk status endpoint takes a cap — say 200 ids a call — and answers `422` if you send more. So a selection of 900 rows goes out in sequential batches. The interesting question isn't how to batch; it's what to do when batch three of five fails.
+
+The wrong answers are a retry that re-applies batches one and two, or an error that throws away the fact that four hundred rows already changed. Both leave the operator blind.
+
+Instead, carry the progress *inside* the failure:
+
+```ts
+export interface BulkResult { done: string[]; skipped: { id: string; reason: string }[] }
+
+export class BulkPartialError extends Error {
+  constructor(message: string, readonly partial: BulkResult) {
+    super(message)
+    this.name = 'BulkPartialError'
+  }
+}
+
+export async function bulkSetStatus(ids: string[], status: Status): Promise<BulkResult> {
+  const unique = [...new Set(ids)]                 // a double-selected id is never counted twice
+  const total: BulkResult = { done: [], skipped: [] }
+  for (let i = 0; i < unique.length; i += MAX_PER_CALL) {
+    const batch = unique.slice(i, i + MAX_PER_CALL)
+    try {
+      const r = await post('/bulk-status', { ids: batch, status })
+      total.done.push(...r.done)
+      total.skipped.push(...r.skipped)
+    } catch (e) {
+      if (i === 0) throw e                          // nothing landed: a plain failure
+      throw new BulkPartialError(
+        `${total.done.length + total.skipped.length} of ${unique.length} handled before it stopped`,
+        total,
+      )
+    }
+  }
+  return total
+}
+```
+
+Three decisions worth naming. Dedupe first, so a double-selected id can't be counted twice. A failure on the very first batch is still a plain failure — there's no partial to report, so don't dress it up as one. And the batches after the failure are never sent: the result describes what happened, not what you hoped would happen. The screen can now say "400 of 900 changed, stopped here, retry the rest" instead of a spinner that resolves into a shrug.
+
+## 2. The floor count
+
+A worklist shows "3 of 120 items." That 120 comes from a server that caps how far it will count — past some ceiling it stops and says so. If you print the capped number as if it were exact, you've published a wrong total that people will plan around.
+
+The fix is one boolean and one word:
+
+```ts
+export function countText({ total, capped }: { total: number; capped: boolean }): string {
+  const noun = total === 1 ? 'item' : 'items'
+  return capped ? `At least ${total} ${noun}` : `${total} ${noun}`
+}
+```
+
+"At least 120" is smaller to say and larger in meaning: it tells the reader the real number is somewhere north of here, which is exactly what a capped count knows and an exact-looking one hides. The cost is threading a `capped` flag through the pagination block — but a count that can be wrong is worth a flag.
+
+## 3. The named partial write
+
+The subtlest of the three. One request does two writes that can fail independently: it saves a record, then applies an attached policy to it. The record save succeeds; the policy write doesn't. What do you return?
+
+A `200` is a lie — the policy didn't apply. A `500` is also a lie — the record *did* save, and a client that retries the whole form may clobber something or double-apply. The honest answer is a distinct outcome that names both halves:
+
+```ts
+// 409 partial_write: { id, updated: string[], notApplied: string[], message }
+export function partialWriteOf(err: unknown): PartialWrite | null {
+  if (!(err instanceof ApiError) || err.status !== 409 || err.code !== 'partial_write') return null
+  const d = err.data
+  return { id: str(d?.id), updated: list(d?.updated), notApplied: list(d?.notApplied), message: err.message }
+}
+```
+
+Now the form can say "the record saved; the policy didn't — here's what to retry," and retry *only the part that failed*. The status code carries the shape of the outcome, not just success-or-not.
+
+## The throughline, and the test that keeps it honest
+
+All three are the same move: refuse to collapse a three-valued reality into a two-valued answer. Done / partly-done / not-done. Exact / at-least / unknown. Saved / partly-saved / failed. The middle value is the one that costs a little to carry and saves you every time the network, the cap, or the second write doesn't cooperate.
+
+What stops this from rotting is a test that asserts about the middle value, not the happy path. Drive the bulk helper with a batch that fails on the second call and assert the partial carries the first batch's work and the right count in the message. Feed the formatter a capped block and assert the word "least" appears. Hand the client a `409 partial_write` and assert it surfaces `updated` and `notApplied` separately. A green happy-path test will happily sit on top of all three lies; the middle-value test is the one that fails loudly when someone "simplifies" the partial back into a throw.
+
+## The honest cost
+
+None of this is free. You carry more state (the partial), more wording (the floor), more outcomes (the 409). Callers handle three cases where two felt like plenty. But the alternative isn't two cases — it's two cases plus a class of bugs where the interface confidently says the wrong thing. I'll take the extra branch.
