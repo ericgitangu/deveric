@@ -1,0 +1,57 @@
+---
+published: true
+title: "The spec says string, the wire sends an object: fixing a published type without breaking anyone | Eric Gitangu"
+description: "Eric Gitangu on a published API type that never matched the wire: why editing the doc is a breaking change, and how a pinned wire, one shared builder and a strict-superset type fixed it."
+date: "2026-12-25"
+tags: ["Eric Gitangu", "api-design", "backend", "architecture", "openapi"]
+---
+
+I'm Eric Gitangu. I work on backend systems and the tooling around them. This is a design note on a small mismatch that turned out to be a good lesson in what a published API type really is. The change behind it was built and tested on a release-candidate branch, not in production yet, and the main trunk still carries the old type. It is a pattern note, not an incident report.
+
+## The mismatch
+
+A detail endpoint returns a record with two descriptive fields, call them `banner` and `policy`. The published spec documented both as string-or-null. The server had always sent an object-or-null. 
+The wire was fine. The documentation was wrong. So the obvious fix is to correct the documentation.
+
+## Why the obvious fix is a break
+
+Change `string | null` to `object | null` in the spec and the diff is tiny. No handler changes. It is tempting to call it "documentation only".
+
+But a published type is a promise to everything built from it. A client generated from the old spec has a string-typed field. Regenerate it from the corrected spec and that field becomes an object, and any code that treated it as a string stops compiling. The behaviour of the server did not change, yet the contract did. Our written policy forbids public breaks, and the CI contract check says no to one too, so the one-line fix was off the table.
+
+That is the useful part: a spec is code for the people who consume it. Fixing a wrong type is a type change.
+
+## First plan: version it
+
+The first plan was to leave the old route alone and ship the corrected shape as a new version.
+
+- **Pin the wire first.** Before touching anything, capture the exact response body into a golden file. The old route must stay byte-identical to it after the refactor.
+- **Build the body once.** Pull the response construction into one function that both versions call, so the two routes cannot drift apart.
+- **Add the new route.** It returns the same body and documents the fields as `object | null`.
+- **Count by version.** A counter labelled by version, with no identifiers on it, so you can see who is actually on which shape.
+
+## Where it landed: widen, don't retype
+
+On the branch it landed somewhere simpler. The old route's wire never changed, and the documented type was only ever too narrow. So the final change widens it: the old route's fields are documented as `string | object | null`.
+
+A widening is a strict superset: no documented value is removed. Consumers that already handle the object are unaffected. Code that assumed a string now has to handle the shape the server was already sending. That is not nothing, so say so in the changelog.
+
+Because widening a public type is still a public change, it goes through a narrow door: one exact line per field, the old type set, the new type set, and the name of the test that proves the wire. The check refuses a line that matches no real change, so the list cannot quietly grow. On the branch the deprecation flag came off the old fields too. Widening is no reason to push anyone to migrate.
+
+The new route stays, documenting `object | null` only, for anyone who wants the strict shape.
+
+## What the test actually pins
+
+The wire-proof test is deliberately boring. It builds the real response through the real handler, not a hand-written fixture, and asserts two things: the field is an object (or null) in every case, and the serialised body equals the golden file captured before the refactor. If anyone later "tidies" the builder and changes a key, the golden fails. If anyone changes the documented type without the matching allowance line, the contract check fails.
+
+The same idea works in a tiny form without any framework: a function that compares two sets of documented types and answers whether the new one is a strict superset of the old. Widening passes. Retyping from `string | null` to `object | null` does not, because `string` is gone. That one boolean is the whole argument in code, and it is in the gist.
+
+## What I'm taking from it
+
+1. **The spec describes the wire.** When they disagree you have three moves: retype (a break), version (a new route), or widen (a superset). Pick on purpose.
+2. **Widen only when it is provable.** A superset is safe only if the wire demonstrably already sends it. Put that proof in a test and name the test in the change.
+3. **Pin the wire before you refactor.** A golden captured beforehand turns "I think it is the same" into a diff.
+4. **One builder, two versions.** Shared construction is how you keep a compatibility route honest.
+5. **Measure who uses what.** A per-version counter tells you whether anyone needs the strict shape.
+
+Runnable snippet with tests (shared builder, golden check, strict-superset check): https://gist.github.com/ericgitangu/2de8e78e32d6e4680fa46c7f6d18b466
