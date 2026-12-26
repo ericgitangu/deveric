@@ -1,0 +1,104 @@
+---
+published: true
+title: "A locally-unique id is not an address: reading a record from the right source | Eric Gitangu"
+description: "Eric Gitangu on why an id that is only unique inside one store can't fetch a record on its own — encode the source into the address, check the answer is the row you asked for, and never show a stale row as if it were fresh."
+date: "2026-12-26"
+tags: ["Eric Gitangu", "system-design", "api-design", "architecture", "frontend"]
+---
+
+I'm Eric Gitangu. I work on backend systems and the internal tools that sit on top of them. This is a design note about a small, repeatable mistake: treating an id as if it were enough to find a record. The change behind it was built and tested on a release-candidate branch, not in production yet. It's a pattern note, not an incident report.
+
+## The list that hid a namespace
+
+Picture an internal admin screen that lists transactions. The rows don't come from one place: a transaction can live in any of several payment back ends — call them sources, or rails. Each source keeps its own records in its own store. The list merges them into one table so an operator sees everything in one view.
+
+Click a row and a modal opens the full record. The fetch looked about like this:
+
+```ts
+GET /transactions/{id}
+```
+
+Reasonable, until you ask the obvious question: *which store does the server read?* The id came off a row that could have originated in any of the sources. On a good day the server guesses right. On a bad day two sources mint the same id value for two unrelated records, and the one you get back is not the one you clicked.
+
+## An id is a name, not an address
+
+Here's the idea worth keeping. The id was unique — but only *within its source*. It's a name in a namespace, not an address. A name needs its namespace to resolve to one thing. Ask for a record by name alone and you're asking the server to guess the namespace for you, and a guess is exactly the kind of thing that works in every test and fails the first time two namespaces collide.
+
+So the fix starts in the shape of the request. Put the source in the path:
+
+```ts
+GET /transactions/{source}/{id}
+```
+
+Now the address names one store and one record in it. There's no guessing left to do. And the client has to decide a source before it can fetch, which forces a second honest question: *what if a row's source has no detail route at all?* Map the row's source tag to a known source, or to nothing:
+
+```ts
+const SOURCES = ["card", "bank", "wallet"] as const;
+type Source = (typeof SOURCES)[number];
+
+// The source to ask for this row, or null when it has no detail route —
+// in which case the list row is all there is, and we don't pretend otherwise.
+function sourceOf(tag: string): Source | null {
+  return (SOURCES as readonly string[]).includes(tag) ? (tag as Source) : null;
+}
+```
+
+That `null` matters. A reusable "open detail" button that assumes every row is fetchable will throw, or worse, send a half-formed URL, the moment it meets a row it can't address. Saying "there is no detail route for this one, show the row you already have" is a real answer, not a gap.
+
+## Encode the whole address, not the part you remember
+
+A smaller bug lived one line down. The id was being URL-encoded; the source wasn't:
+
+```ts
+// before
+`/transactions/${source}/${encodeURIComponent(id)}`
+// after
+`/transactions/${encodeURIComponent(source)}/${encodeURIComponent(id)}`
+```
+
+Every segment you interpolate into a URL is untrusted input — yes, even a value that came out of your own enum, because enums grow, get renamed, and acquire members with slashes or spaces that nobody tested. Encode the whole address, not just the segment you happened to remember was user-shaped. The cost is nothing; the bug it prevents is a path-confusion one that only shows up on the one source someone names `wallet/legacy`.
+
+## Check the answer is the row you asked for
+
+The request now names one record. Trust, but verify: when the response comes back, confirm the record's own id equals the id you asked for, before you render a line of it.
+
+```ts
+const row = res?.transaction;
+if (!row || row.id !== id) {
+  throw new ApiError("The record didn't match the request, so it isn't shown.");
+}
+```
+
+This is a two-line invariant that catches a surprising range of problems: a route that silently falls back to "first match," a cache keyed too loosely, a backend that returns a default object instead of a miss. In a screen that shows money under a person's name, the failure mode of showing *someone else's* record is far worse than showing nothing, so the safe default is to refuse a mismatch outright. Cheap guard, whole class of "wrong row" bugs fenced off.
+
+## Fresh on open, honest about stale
+
+A list is a snapshot. By the time an operator opens a row, its status or timestamp may have moved. So the detail view re-reads the record from its source on open. But "re-read on open" has two bad implementations: a blank modal that spins while it loads, and a modal that quietly shows stale list data as if it were live.
+
+The honest version shows both states truthfully:
+
+- Render the list row immediately — no blank modal, ever.
+- Read the fresh record in the background; when it arrives, merge it over the row so the newest status and time win.
+- If the read fails, keep the list row **and** show a visible notice: "this is the row from the list and may be out of date," with a retry.
+
+It's stale-while-revalidate, with the staleness *disclosed* instead of hidden. The operator is never left guessing whether what they're looking at is current.
+
+## Reset per-record state with a key
+
+One last trap. If the same detail component is reused as the operator opens one row after another, its internal state can carry over from the previous record — a half-loaded image, a toggle, a cached fetch. In a component model like React, the fix is to key the detail body to the record's id, so a different id mounts a fresh instance with clean state:
+
+```tsx
+<DetailModal key={row.id}>
+  <TransactionDetail row={row} />
+</DetailModal>
+```
+
+The general rule, framework aside: when one reusable panel is pointed at different subjects over its life, tie its identity to the subject, not to its slot on screen. State that belongs to record A must not bleed into record B.
+
+## What it costs
+
+None of this is free, and the limits are worth saying out loud. The identity check trusts the id the server echoes back; it catches a wrong *row*, not a dishonest server — that's a different problem with a different tool. Fresh-on-open adds one read per modal open, which is fine for a human-driven admin screen and would be wrong on a hot request path. And carrying the source through the address means every caller has to know it — that's the point, but it's also more to thread through than a bare id.
+
+The throughline is one sentence I keep coming back to: **a locally-unique id is not an address.** To fetch a record you need its namespace too. To trust the answer, check it's the one you asked for. And when you can't refresh, say so — don't dress up a stale row as a fresh one.
+
+*— Eric Gitangu*
