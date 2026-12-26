@@ -1,0 +1,54 @@
+---
+published: true
+title: "The model said JSON only. It sent a code fence. | Eric Gitangu"
+description: "Eric Gitangu on a parser that broke on a model change, the small fix, and where that fix still fails."
+date: "2026-12-26"
+tags: ["Eric Gitangu", "ai", "rust", "python", "debugging"]
+---
+
+I'm Eric Gitangu. Wave, one of my public side projects, asks a model to score the sentiment of a piece of customer feedback. The system instruction says to respond only with JSON. A Rust function, called from a Python Lambda through PyO3, reads the reply, validates it and hands it on to be stored.
+
+After I moved the call to Claude Haiku 4.5, the model wrapped its answer in a Markdown code fence. The JSON inside was fine. The string around it was not, and strict serde parsing rejected it at line 1, column 1. Because the parse sits before the database write, nothing was stored.
+
+## What the failure actually was
+
+It is tempting to file this as "the model ignored the instruction". I think that framing leads to the wrong fix. An instruction in a prompt is a request. It is not a type. The text coming back from a model is untrusted input, the same as a request body from a client I don't control, and my parser was treating it as the output of a function with a fixed return type.
+
+The unit tests fed the parser the response I expected, not the responses it could get.
+
+## The fix
+
+I slice the model text from the first opening brace to the last closing brace and parse that:
+
+```rust
+let json_slice = match (content_text.find('{'), content_text.rfind('}')) {
+    (Some(start), Some(end)) if end >= start => &content_text[start..=end],
+    _ => content_text,
+};
+```
+
+Bare JSON passes through unchanged. A fenced reply loses the fence. A reply with no object at all falls through to serde, which returns an error before anything is written. The existing field validation runs after it, so a reply missing sentiment, category or confidence is still refused. I added a test with a fenced response, which is the test that should have existed before.
+
+The other fix I could have written was to strip the fence by name: look for three backticks and "json", cut, trim. It reads well, and it only handles the one wrapper I had already seen. A sentence before the object, or a fence with no language tag, would have broken it again.
+
+## Where the slice still fails
+
+The slice assumes the only braces in the reply belong to the object. If the model adds a sentence after the JSON that mentions something in braces, the last closing brace is in the prose, and the slice hands the parser an object followed by junk. It errors, which is the right direction to fail, but it is still a lost result.
+
+The sturdier version tries to decode from the first brace and stops at the end of the first complete object, ignoring the rest. In Python that is `JSONDecoder.raw_decode`. serde has a streaming deserializer that can do the same job. I put both approaches side by side in a small script with tests, including the case that separates them.
+
+That sturdier parser has its own trade-off. Taking the first object that decodes means that if a reply contained an example object before the real answer, you would take the example. Validating required fields catches some of that and not all of it.
+
+## What I would do differently
+
+First, treat model output as a boundary. Parse leniently, validate strictly, and return a typed error. Lenient about the wrapper, strict about the content.
+
+Second, test with replies the model could send, not the one it sent last. Fenced, prefaced, trailing commentary, truncated, empty. Each is one line in a table test.
+
+Third, re-run those tests when the model ID changes. Swapping the model is a dependency upgrade. It deserves the same suspicion as bumping a library's major version, even though the diff is one string.
+
+The other route is to ask for structured output through a tool schema so the shape is enforced before it reaches your code. I did not do that here: the change in front of me was a one-function fix with a test. If the response grows more fields, that is where I would go next, and I would still keep the validation.
+
+Code: [github.com/ericgitangu/wave](https://github.com/ericgitangu/wave)
+
+Runnable snippet with tests: [gist](https://gist.github.com/ericgitangu/60cb46304b6a9e54889dca333947047b)
