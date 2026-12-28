@@ -1,0 +1,102 @@
+---
+published: true
+title: "Delete the fallback, then stop it coming back: one maps provider, enforced by a test | Eric Gitangu"
+description: "Eric Gitangu on removing a second maps/geocoding stack — why a deletion isn't finished until a test defends it, why the provider you keep should fail safe instead of falling back, and what an allow-list with reasons buys you."
+date: "2026-12-27"
+tags: ["Eric Gitangu", "architecture", "system-design", "testing", "frontend"]
+---
+
+I'm Eric Gitangu. I work on backend systems and the internal tools that sit on top of them. This is a design note about a kind of cleanup that looks finished long before it is: removing one of two competing dependencies. The change behind it was built and tested on a release-candidate branch, not in production yet. It's a pattern note, not an incident report.
+
+## Two map stacks, one too many
+
+An internal web app had grown two ways to put a point on a map and turn an address into coordinates. One was a commercial provider behind an API key. The other was a free, community-maps stack — the kind everyone reaches for when they don't want to pay yet: open map tiles and an open geocoder (think OpenStreetMap tiles and a Nominatim-style lookup).
+
+Neither was wrong on its own. Together they were a mess. Two providers meant two code paths for every map, two sets of failure behavior, two things to keep in sync when a feature changed. And the quiet part: the app could *fall back* from the paid provider to the free one. That sounds friendly until you notice what it means — if the key was missing or a call failed, the app would start serving a provider nobody had vetted for accuracy, terms, or rate limits, and it would do it silently. A fallback you didn't choose on purpose is just a bug with good manners.
+
+So the decision was easy to say: keep one provider, delete the other.
+
+Saying it was the easy part.
+
+## Deleting code is easy. Keeping it deleted is the work.
+
+Here's the thing about deleting a dependency. You can pull every import, delete the files, and watch the tests go green in an afternoon. The change *looks* complete. Then three weeks later someone is debugging a map that won't load, finds a Stack Overflow answer that says "just add the free tile layer as a fallback," and in ten minutes the thing you deleted is back — in one file, behind one feature flag, with a reasonable-sounding commit message. Nobody reviewing that PR remembers there was ever a decision.
+
+A deletion isn't defended by the delete. It's defended by whatever stops it coming back. On this codebase that's a test — a small fitness function that greps the whole source tree and fails the build if the removed provider's vocabulary reappears anywhere:
+
+```ts
+const FORBIDDEN = /nominatim|openstreetmap|\bosm\b/i;
+
+// walk src/, scripts/, config, the lot — skip node_modules and build output
+export function findForbidden(root: string): string[] {
+  const hits: string[] = [];
+  for (const file of walk(root)) {
+    const rel = relative(root, file);
+    if (rel in ALLOW) continue; // walk() also skips .git, dist, build
+    readFileSync(file, "utf8").split("\n").forEach((line, i) => {
+      if (FORBIDDEN.test(line)) hits.push(`${rel}:${i + 1}`);
+    });
+  }
+  return hits;
+}
+```
+
+```ts
+// in the test suite
+expect(findForbidden(".")).toEqual([]);
+```
+
+It's not clever. It's a string search dressed up as a unit test. But it runs on every push, it names the file and line when it fires, and it turns "we agreed not to use the free stack" from a thing in someone's memory into a thing the build enforces. That's the whole trick of an architectural fitness function: take a decision that usually lives in a wiki page or a reviewer's head, and make it executable.
+
+## The allow-list needs a reason, or it rots
+
+There's always one legitimate mention. In this case the guard test itself has to *spell* the banned words — they're right there in its regex. So the guard needs an exception for its own file. The lazy way to write that exception is a bare list of paths. The problem with a bare allow-list is that it's the exact mechanism by which the banned thing creeps back: one more path, one more path, and a year later the list is where dead rules go to hide.
+
+So every entry carries a written reason, and a second assertion checks the reasons exist:
+
+```ts
+const ALLOW: Record<string, string> = {
+  "test/guard.test.ts": "this guard spells the banned words in its own pattern",
+};
+
+for (const [, why] of Object.entries(ALLOW)) {
+  expect(why.length).toBeGreaterThan(10);
+}
+```
+
+Now adding an exception is a small act of writing, not a reflex. If you can't say in a sentence why a file is allowed to name the thing you deleted, you don't get to add it.
+
+## Fail safe, don't fall back
+
+Removing the free stack left a gap to think about honestly: what happens when the provider you *kept* isn't configured? The old answer was the quiet fallback. The new answer has to be better than that, and "crash" isn't it either.
+
+Two rules settled it.
+
+First, the remaining provider's keyed tile URL carries a token, so there's no committed default (it still reaches the browser, so restrict it by referrer). It comes from one environment variable, injected at build time, and an empty value counts as unset:
+
+```ts
+const RAW = process.env.MAP_TILE_URL; // injected at build; never committed
+export const MAP_TILE_URL: string | undefined =
+  typeof RAW === "string" && RAW.trim() !== "" ? RAW.trim() : undefined;
+
+export function tilesConfigured(): boolean {
+  return MAP_TILE_URL !== undefined;
+}
+```
+
+Second, when it's unset, the optional tile layer is simply not offered and the app uses the one provider it's sure of. Unset config turns a feature *off*; it never silently turns a different provider *on*. And when a geocode call fails, the app surfaces a clear error instead of swapping in the thing you removed. Fail safe, don't fall back. The failure mode you design on purpose is always better than the one that shows up to be helpful.
+
+## One door
+
+The last piece is boring and it's the one that holds the other three together. Everything that needs a geocode goes through a single function. One place to read the key, one place to handle a failure, one place a reviewer looks when they want to know how the app talks to its maps provider. The reason two stacks grew in the first place is that there were two doors; the reason a third won't grow is that there's now one, and the guard test fails if anyone tries to bring the old one back through a second.
+
+None of this is exotic. It's four habits that turn "we standardized on one provider" from a sentence in a standup into something the repository actually enforces:
+
+- a fitness-function test that fails the build when the deleted thing reappears,
+- an allow-list where every exception costs a written reason,
+- config that fails safe instead of falling back,
+- one entry point, so there's nowhere to quietly add a second.
+
+Deciding to keep one provider was quick. Making the decision *stick* took a test. That's usually the ratio.
+
+*A runnable sketch of the guard, the fail-safe config read, and the single entry point is in [this gist](https://gist.github.com/ericgitangu/a1e7bd2cf51afa6e33ce6a951b3754ee). It's generic and dependency-free — adapt the globs and the banned vocabulary to your own repo.*
