@@ -1,0 +1,80 @@
+---
+published: true
+title: "Renaming a rollout switch without changing what the running system does | Eric Gitangu"
+description: "Eric Gitangu on renaming config values safely: why a rename is a deploy-time behaviour change, why the old word keeps its meaning until the new one is set, and the tests that pin it."
+date: "2026-12-29"
+tags: ["Eric Gitangu", "architecture", "backend", "testing", "configuration"]
+---
+
+I'm Eric Gitangu. I work on backend systems. This is a design note about a change that looks like a refactor and behaves like a deploy: renaming the values of a rollout switch. The change was built and tested on a release-candidate branch. It is not in production yet. This is a pattern note, not an incident report.
+
+## The setup
+
+A backend had a set of gates in front of operations. Each gate has two modes: observe (log what it would have refused, refuse nothing) and enforce. The mode comes from a config switch, and over time the switches had drifted into different spellings of the same idea. We wanted one set of new words, read one way.
+
+The hard part of a rename is changing nothing the running system does.
+
+## The trap
+
+Config lives outside the code. It sits in env files on servers, set weeks or months ago by someone who may not be around. Ship code that only knows the new words and every box still carrying the old value is, as far as the new code can tell, misconfigured.
+
+What the new code does with a value it doesn't recognise is the whole question:
+
+- Read it as enforce, and a deploy suddenly refuses traffic that was only being logged yesterday.
+- Read it as observe, and a deploy quietly switches off something that was on.
+
+Either way the deploy changed behaviour and nobody touched the config. The diff looks harmless. The blast radius is every existing environment.
+
+## The decision: the old word keeps meaning what it meant
+
+We settled on three rules.
+
+1. **If the new key is set, only the new words count, and they must be exact.** No trimming, no case games. The new vocabulary is strict from day one, because nobody is relying on its sloppy spellings yet.
+2. **If the new key isn't set, read the old key, and read it the way the running system reads it today.** Not the way you wish it read. The compatibility path exists for parity, not for cleanup. An old observe-style value keeps relaxing the gate until someone sets the new word, so a deploy refuses nothing that is only logged today.
+3. **If neither key is set, fall to the same default as before.** Absent config must not change behaviour either.
+
+Rule 2 needed a second commit. The first cut handled the old value; a follow-up made the compatibility read parse it the way the existing reader does: trimmed, any case. Hand-edited config files are where stray spaces and odd capitals come from, so the compatibility read has to tolerate them.
+
+## What the tests pin
+
+A rename needs tests about configs, not about code paths. The ones that matter:
+
+- The old value, with stray whitespace and odd casing, still resolves to the same mode it does today.
+- The new key wins when both are set.
+- The new words are exact: a padded or differently-cased new word is not accepted as a new word.
+- Neither key set falls to the same default as before.
+
+## A sketch
+
+The [gist](https://gist.github.com/ericgitangu/728153599b854786a58c644e083e88fc) has a small, generic illustration with a test. It isn't the backend's code or its language, only the shape of the rule:
+
+```js
+const NEW_WORDS = new Set(["observe", "enforce"]);
+
+export function resolveMode(cfg, defaultMode) {
+  if (cfg.new_key !== undefined) {
+    // new vocabulary: exact words only
+    return NEW_WORDS.has(cfg.new_key)
+      ? { mode: cfg.new_key, source: "new" }
+      : { mode: null, source: "new-invalid" };
+  }
+  if (cfg.old_key !== undefined) {
+    // old vocabulary: read it the way it was always read
+    const v = String(cfg.old_key).trim().toLowerCase();
+    return { mode: v === "old_relaxed" ? "observe" : "enforce", source: "legacy" };
+  }
+  return { mode: defaultMode, source: "default" };
+}
+```
+
+A `null` mode means the new value was invalid, and the caller must treat that as a startup error rather than guess. Returning the `source` of the decision means that when something behaves oddly after a deploy, "this came from the legacy key" is the first thing you can check.
+
+## Where it stands
+
+Built and tested on a release-candidate branch. It isn't deployed yet, so I'm not claiming anything about how it behaves live.
+
+## The takeaway
+
+A rename is a migration. Judge it by one question: for every config that exists today, does the system do the same thing before and after the deploy? Write that as a table of old configs and expected modes, and make the table a test.
+
+How do you roll out renamed config values: dual-read for a release, or a migration that rewrites the files first?
