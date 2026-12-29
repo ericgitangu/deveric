@@ -1,0 +1,120 @@
+---
+published: true
+title: "A refund you can't prove is not a refund: failing closed on a gateway reply, and a retry that won't pay twice | Eric Gitangu"
+description: "Eric Gitangu on card-refund design: why an unrecognised processor reply is treated like no reply at all, why every refusal happens before the money moves, and the three answers to did it land that keep a retry from paying twice."
+date: "2026-12-29"
+tags: ["Eric Gitangu", "architecture", "backend", "payments", "reliability"]
+---
+
+I'm Eric Gitangu. I work on the backend of a mobility/fintech platform. This is a design note about refunding a card payment: a small operation with a surprising number of ways to lie to you. The change was built and tested on a release-candidate branch. It is not in production yet. This is a pattern note, not an incident report.
+
+## A refund is a conversation, not a call
+
+Charging a card feels atomic from the outside, and refunding it feels like the same thing in reverse. It isn't. A refund is a short conversation with the card processor that moves through states: the request is recorded, then it is *executing* while we debit our own ledger and ask the processor to send the money back, and only then is it *settled*. Each arrow between those states is a place the process can stop: a dropped connection, a crash, a reply we can't make sense of.
+
+Two things can go wrong that cost real money. Refund twice, and we're out the amount. Tell a customer their money is coming and never send it, and we've lied. Everything below is about refusing to do either, by refusing to guess.
+
+## Rule one: a reply you don't recognise is not a yes
+
+To decide anything, the code first reads the order back from the processor. That read comes back as running totals plus a list of attempts, each tagged with an outcome and a kind.
+
+The temptation is to reach straight into that structure for the field you want. The discipline is to validate its *shape* first, as a whole:
+
+- the totals are present and are non-negative numbers,
+- the currency matches the one we're working in,
+- the list is actually a list,
+- and every entry in it carries an outcome and a kind drawn from the set we know.
+
+If any of that fails, the order is not "partially readable." It is unreadable. And an unreadable order is treated exactly like "we couldn't reach the processor at all": decide nothing, change nothing, leave the request open to try again later, and log it for a human to look at. A shape we don't recognise never becomes a decision.
+
+The same rule applies to the refund call's own answer. We don't read it as "no exception thrown, so it worked." The answer has to *positively* name a successful refund, of this exact amount, in this exact currency. Anything else — a different shape, a pending state, silence — is not a failure and not a success. It's marked **needs reconcile**, and the money is never recorded as returned on the strength of it.
+
+```ts
+// The shape we trust, or nothing. Invented fields — the point is the gate, not the schema.
+const OUTCOMES = new Set(["success", "failure", "pending", "unknown"]);
+const KINDS = new Set(["authorize", "capture", "refund", "void"]);
+
+function readOrder(raw: unknown, currency: string): Order | null {
+  const o = raw as any;
+  if (!o || o.currency !== currency) return null;
+  if (!isMoney(o.totalCaptured) || !isMoney(o.totalRefunded)) return null;
+  if (!Array.isArray(o.attempts) || o.attempts.length === 0) return null;
+  for (const a of o.attempts) {
+    if (!OUTCOMES.has(a?.outcome) || !KINDS.has(a?.kind)) return null;
+    if (!isMoney(a?.amount) || typeof a?.currency !== "string") return null;
+  }
+  return o as Order; // every reader past here can trust the fields exist
+}
+
+function refundAnswerIsYes(ans: any, amount: number, currency: string): boolean {
+  const t = ans?.transaction;
+  return ans?.outcome === "success" && t?.kind === "refund"
+    && t?.currency === currency && isMoney(t?.amount)
+    && Math.abs(t.amount - amount) < 0.001;
+}
+```
+
+`readOrder` returns `null` for "ask again," never a half-populated object. Downstream code gets a validated order or nothing, so no one further in has to wonder whether a field is real.
+
+## Rule two: do all the refusing before you touch money
+
+Every reason a refund might be rejected is a question about that validated order, and every one of them is asked *before* we debit our own ledger or call the processor:
+
+- is the requested amount within what was actually captured?
+- has anything already been refunded on this order?
+- is a refund already in flight (pending, or an outcome we can't call a failure)?
+
+If any answer says stop, we stop, and nothing has moved. The alternative — debit first, then discover the processor already refunded this order yesterday — is how you end up reconciling by hand on a Friday night. Refusals are cheap only when they come first.
+
+## Rule three: three answers to "did it land?"
+
+Now the interesting part. Sending the refund failed or came back unrecognised, so a human asks us to settle it: either confirm the processor really did send it, or put the debit back in the customer's wallet. Partway through putting it back, the process crashes. The row is left in a *settling* state.
+
+A naive retry re-runs the credit and pays the customer twice. The fix is to make the retry ask one question before it does anything: **what did the crashed attempt already prove?** There are three answers, not two:
+
+- **none** — no credit was ever attempted. Safe to credit now.
+- **landed** — the wallet already has the money. Nothing to move; only the bookkeeping is left. Don't credit again, and don't even ask the processor again.
+- **unknown** — an attempt exists that can't be proven either way. Stop. Hand it to a person. Never credit again on a maybe.
+
+Collapsing those three into "done / not done" is the bug. The whole safety of the retry lives in keeping the middle value — *can't tell* — as a first-class outcome that routes to a human instead of to a second payout.
+
+```ts
+type Evidence = "none" | "landed" | "unknown";
+
+function settle(order: string, prior: Evidence): Action {
+  switch (prior) {
+    case "landed": return { credit: false, writeRecords: true };   // money's there; finish the paperwork
+    case "none":   return { credit: true,  writeRecords: true };   // fresh and safe
+    case "unknown":return { halt: "reconcile_by_hand" };           // refuse to guess
+  }
+}
+```
+
+## What makes the retry safe to run at all
+
+Three small guardrails hold the above together:
+
+1. **Compare-and-set to take a state.** Moving the row from one state to the next only succeeds for the single caller who actually moved it; a second concurrent settle loses the race and backs off. No lock held across the slow processor call — just an atomic claim on the row.
+2. **One stable reference per order.** The credit carries a reference derived once from the order, so a retried credit is *the same* credit, not a new one. Idempotency at the write, not just at the request.
+3. **A fixed wait before takeover.** An attempt still in flight is never assumed dead. Only after a set wait can another run take a *settling* row over, so a slow processor isn't mistaken for a crashed one.
+
+## What the tests pin
+
+These are tests about states and replies, not about happy-path code:
+
+- an unrecognised order read changes nothing and leaves the request open;
+- a refund answer that doesn't name *this* amount is marked needs-reconcile, not done;
+- a *settling* row whose credit is proven landed writes records only — no second credit, no processor call;
+- a *settling* row whose credit is unprovable refuses and flags for a human.
+
+## The honest cost
+
+"Unknown" means someone reconciles by hand. That's the trade. The system is built to make a person look rather than risk a double refund or a dropped credit, and it says so in the ledger it leaves behind. A design that never asks a human to check is usually a design that quietly guesses.
+
+## Where it stands
+
+Built and tested on a release-candidate branch. Not deployed, so I'm claiming nothing about how it behaves live.
+
+The [gist](https://gist.github.com/ericgitangu/9c94d4dc7406ba70b4e95d76ee47d4ff) has the generic sketch above with a runnable test. It isn't the real code or its language, only the shape of the rules.
+
+How do you handle the "can't tell" outcome on a payment path — a reconcile queue, a scheduled re-check, or a hard stop that pages a human?
