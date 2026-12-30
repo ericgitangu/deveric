@@ -1,0 +1,76 @@
+---
+published: true
+title: "The route was right there and never ran: a catch-all that shadowed a webhook | Eric Gitangu"
+description: "Eric Gitangu on route precedence as a contract: how a first-match router let a catch-all swallow a provider webhook, why the wrong handler's correct-looking 401 disguised a routing bug as an auth bug, and the resolution test that pins where every URL lands."
+date: "2026-12-30"
+tags: ["Eric Gitangu", "architecture", "backend", "api"]
+---
+
+I'm Eric Gitangu. I work on the backend of a mobility/fintech platform. This is a design note about a bug with no stack trace and no error in the logs: a route that was right there in the table and never ran, because a catch-all above it matched first. The change was built and tested on a release-candidate branch. It is not in production yet. This is a pattern note, not an incident report.
+
+## The symptom: a webhook that kept getting turned away
+
+A payment provider calls us back to report the result of a money transfer — a small POST to a URL we gave it. The handler for that callback records the outcome and, if the transfer failed, puts the money back.
+
+It wasn't running. The provider kept sending the callback and kept getting a 401 back. No record was written, no money was returned, and — this is the part that cost a day — nothing in the logs said "no route" or "handler crashed." The logs showed an authentication refusal on a payout URL. That is a completely ordinary thing to see. A webhook has no signed-in user, so "401 on a protected route" reads like a bad secret or an expired token, and you go looking in the wrong place.
+
+## The diagnosis: the route below the wildcard was dead
+
+The backend uses a first-match router: it walks a list of URL patterns in order and dispatches to the first one that matches. The table had, in this order:
+
+```
+POST /transfer/:any        -> transferHandler    // needs a signed-in actor
+POST /transfer/callback    -> callbackHandler     // the webhook
+```
+
+Read it the way the router reads it. The callback URL is `/transfer/callback`. The first pattern, `/transfer/:any`, matches it — `:any` happily captures `callback`. First match wins, so the request went to `transferHandler`, which correctly refused it: that handler requires a signed-in actor, and a webhook doesn't have one. The second line, the one written specifically for the callback, was unreachable. It was dead code that looked live.
+
+Two things made it hard to see:
+
+- **The wrong handler gave a _plausible_ answer.** A 401 is exactly what `transferHandler` should say to an unauthenticated POST. Nothing was broken from its point of view. The bug wasn't that a handler misbehaved; it was that the request reached a handler it was never meant to touch.
+- **Both routes were present.** Nobody had forgotten to add the callback route. It was right there, one line below the line that shadowed it. Searching for the URL found it immediately and told you nothing.
+
+## The decision: order is behaviour, not formatting
+
+In a first-match router, the order of the table is part of the program. "Specific before catch-all" isn't a style rule you can take or leave; it decides which code runs. A parametered or wildcard segment like `:any` is greedy — it swallows every more-specific sibling listed after it, including ones that don't exist yet.
+
+So the rule is narrow and strict: **any route a catch-all could also match must be registered above that catch-all.** The fix itself was one line moved up. That part is trivial. The problem is that it's trivial to undo, too — and when someone undoes it, nothing fails loudly. The route just goes quiet again.
+
+## The guard: a test that asserts where each URL lands
+
+A comment saying "keep this above the wildcard" is worth something, but it isn't enforcement. What pins the behaviour is a test that resolves real URLs through the real router against the real route table and asserts the handler each one reaches.
+
+The important detail is that the test has to assert _both directions_:
+
+- the callback URLs resolve to the callback handler, and
+- the legitimate parametered URLs — the ones that _should_ hit the catch-all — still resolve to the generic handler.
+
+That second half is what stops the fix from over-correcting. You can't "solve" the shadowing by deleting the catch-all, because real URLs depend on it. The contract isn't "the wildcard is bad"; it's "these specific paths are carve-outs, everything else falls through." A test that only checked the callback would pass even if you broke every normal transfer URL. A test that checks the whole set makes the precedence a fact the next edit has to keep true.
+
+I also kept a one-line check that the generic handler really does refuse an unauthenticated POST. That refusal was never the bug — it was correct. Writing it down as a test says so out loud, so the next reader doesn't "fix" the 401 by loosening the handler, which would be exactly the wrong lesson.
+
+## A sketch
+
+The [gist](https://gist.github.com/ericgitangu/286a7e0018f047143bb2dd83f227fe59) has a tiny first-match router and a test, in a neutral language — not the backend's code or its framework, only the shape of the rule:
+
+```js
+// first match wins, like the real router
+function resolve(routes, url) {
+  for (const [pattern, handler] of routes) {
+    if (matches(pattern, url)) return handler;
+  }
+  return "not_found";
+}
+```
+
+Put the catch-all first and the callback is unreachable; put it second and every URL lands where it should. The test asserts the whole table, both the carve-outs and the fall-throughs.
+
+## Where it stands
+
+Built and tested on a release-candidate branch. It isn't deployed yet, so I'm not claiming anything about how it behaves live.
+
+## The takeaway
+
+When a request reaches a real handler that happens to refuse it, the failure wears an auth costume. The tell is a 401 (or a 403, or a 404) that is _correct for the handler it hit and wrong for the request that was sent_. In a first-match router, the cause is often three lines up: a catch-all that matched before the specific route ever got a turn. Order the table specific-first, then make the order a test that names, for every URL you care about, exactly which handler it should reach — including the ones that are supposed to fall through.
+
+How do you guard route precedence: a resolution test, a linter that sorts routes, or a router that refuses to register a pattern already shadowed by an earlier one?
