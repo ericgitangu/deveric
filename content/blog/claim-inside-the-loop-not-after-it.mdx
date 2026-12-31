@@ -1,0 +1,92 @@
+---
+published: true
+title: "Dispatched every run: claiming work inside the loop, not after it | Eric Gitangu"
+description: "Eric Gitangu on at-most-once dispatch in a background worker: how a mark-done write placed after the loop — carrying the loop's last values — left every other item unclaimed and re-pushed on the next run, why a batch read goes stale while you act on it, and the tests that pin claim-before-push and a re-read at the point of use."
+date: "2026-12-31"
+tags: ["Eric Gitangu", "architecture", "backend", "distributed-systems"]
+---
+
+I'm Eric Gitangu. I work on the backend of a mobility/fintech platform. This is a design note about a background job that looked like it was finishing its work and was actually finishing exactly one item of it. The change was built and tested on a release-candidate branch; it is not in production yet. Pattern note, not an incident report.
+
+## The job
+
+A scheduled task wakes up every few minutes, finds the work items that are ready to go out, and pushes each one to the workers who should act on it. "Ready" means a few things at once: the item is in the right state, nobody has claimed it yet, and it hasn't aged past its window. Once an item has been pushed, the job marks it dispatched so the next run skips it. Standard at-most-once dispatch: find the ready set, fan each one out, mark it done.
+
+Simplified, the loop read like this:
+
+```
+function dispatchReadyWork() {
+  const ready = store.find(READY_CRITERIA, FIELDS)   // one batch read
+  for (const item of ready) {
+    const workers = pickWorkers(item)
+    for (const w of workers) push(w, item)            // slow: a call per worker
+  }
+  store.markDispatched(item.id)                        // <-- after the loop
+}
+```
+
+Read the last line again. It's outside the `for`.
+
+## One write, for the last item only
+
+`markDispatched(item.id)` runs once, after the loop ends. By then `item` is whatever the loop variable was left holding — the **last** element of `ready`. So exactly one item got marked dispatched: the last one. Every other item in the batch stayed in the ready state.
+
+Nothing threw. The run reported success and counted how many pushes it sent. But the next time the job woke up, every item the loop hadn't marked was still "ready," so it found them and pushed them again. And again the run after that. One row quietly retired itself each cycle; the rest kept getting re-dispatched, a loop with no exit, until something else about them changed state on its own.
+
+This is the kind of bug that survives review, because the mark-done call is _present_ and _correct in isolation_ — it marks a real item with a real id. It's in the wrong scope, and scope doesn't jump out of a diff the way a missing call does. The write was there. It just only ever described one iteration.
+
+## The fix is where, not whether
+
+Move the claim inside the loop, and do it **before** the push, not after:
+
+```
+for (const item of ready) {
+  store.markDispatched(item.id)        // claim THIS item, first
+  const workers = pickWorkers(item)
+  for (const w of workers) push(w, item)
+}
+```
+
+Two properties fall out of that ordering:
+
+- **Every item is claimed, not just the last.** The write now names the item it's actually processing, every iteration.
+- **A crash or timeout mid-run can't cause a re-send.** If the job is killed on item 40, items 1–39 are already marked, and the next run resumes at 40. Claiming _before_ the push means the worst case is an item claimed but not pushed — silent, recoverable — rather than an item pushed but not claimed, which is a duplicate on every run.
+
+That trade — prefer "maybe skipped" over "maybe doubled" — is the whole reason to claim first. For a fan-out that sends notifications or moves money, a duplicate is the expensive failure. A rare miss is cheap and visible, and you can reconcile it.
+
+## The batch you read is already stale
+
+There's a subtler problem the scope fix brings into view. The ready set is read once, at the top, in a single query. But the loop is slow — each item fans out over the network to several workers — so by the time the job reaches item 40, the snapshot it's working from is minutes old. In that gap an item can be claimed elsewhere, cancelled, or age past its window. Acting on the stale row would push work that is no longer ready.
+
+So before claiming each item, re-check that _this specific item_ still meets the ready criteria, against fresh state:
+
+```
+for (const item of ready) {
+  if (!store.exists(item.id, READY_CRITERIA)) continue   // re-read, now
+  store.markDispatched(item.id)
+  // ... push ...
+}
+```
+
+The batch read is an index scan — how you find candidates cheaply. The per-item re-read is the decision — the authority for "act on this one." Treat the first as a hint and the second as the truth, and the window between them stops mattering.
+
+One detail worth copying: the "ready" predicate is defined _once_ and used for both the batch query and the per-item re-check. If those two drift apart — the batch carries a condition the re-check forgets, or the reverse — you get items that pass the scan and fail the recheck forever, or items that sail through the recheck that the scan should never have handed you. Same criteria, two call sites.
+
+## Fetch what the push needs, nothing else
+
+The original batch query pulled a broad blob of each item to build the push from, and the push used two fields out of it. The fix narrows the projection to exactly those two fields. It's a small change, but across a batch it's the difference between dragging whole records over the wire and reading two values. "Select the fields the next step reads" is a cheaper default than "select everything, just in case."
+
+## What pins it
+
+The change ships with tests that assert the behaviour, not the happy path:
+
+- The run marks **every** item it pushed and no other — and a second run pushes nothing again. (The old code fails this: it marks one.)
+- Cut the run off mid-loop, and the items already pushed are already marked.
+- An item that changes state mid-run is skipped, and the ones around it still go out.
+- The batch query asks for only the two fields the push reads.
+
+The first one matters most. "A second run pushes nothing again" is the property the bug violated, and it's the one a future refactor is most likely to break — because the obvious-looking cleanup is to hoist that write back out of the loop where it reads "tidier."
+
+## The lesson
+
+A write placed after a loop describes the loop's last turn, not its work. When that write is how you record "done," after-the-loop means "done with the last one — and we'll do the rest again." Claim each item inside the loop, before you act on it; re-read the one you're about to touch; and fetch only what the next step reads. The fix was moving a line up by two indents. Finding it cost a great deal more than that.
