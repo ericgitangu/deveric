@@ -1,0 +1,75 @@
+---
+published: true
+title: "It returned false, not an exception: when a sender says no two ways | Eric Gitangu"
+description: "Eric Gitangu on helpers that fail two ways: a text sender that throws on one failure and returns false on another, a caller that only had a try/catch, and the test that pins refusal and acceptance."
+date: "2026-12-31"
+tags: ["Eric Gitangu", "architecture", "backend", "reliability"]
+---
+
+I'm Eric Gitangu. This is a design note about a helper that can say "no" in two different ways, and a caller that only listened for one of them. The change was built and tested on a release-candidate branch. It is not in production yet.
+
+## The setup
+
+One request does three things: it texts a recipient, emails the same person, and writes a record of what happened.
+
+## Two ways to say no, one way to listen
+
+The text-sending helper reports failure in two different ways:
+
+- It **throws** when the messaging provider answers with an error.
+- It **returns `false`** when nothing took the message at all.
+
+The caller wrapped the call in a try/catch and treated "it didn't throw" as "it was sent". The first path was handled. The second walked straight past the catch: the send metric counted a send and the request answered "sent", although the text had not gone anywhere.
+
+This kind of bug survives because everything around it looks healthy. No exception, a green counter and a reassuring answer.
+
+## The fix: ask the question the helper actually answers
+
+The helper's contract is "returns false when nobody took it", so the caller has to compare against `false` explicitly. Here is the shape as a generic sketch:
+
+```js
+export async function sendNotice({ sendText, sendEmail, saveRecord }) {
+  const fail = { status: 502, message: "We could not text them. Please reach them another way." };
+
+  let textRefused = false;
+  try {
+    textRefused = (await sendText()) === false; // false = nothing took it
+  } catch {
+    return fail;
+  }
+
+  await sendEmail();   // the other channel still goes
+  await saveRecord();  // the record still gets written
+
+  return textRefused ? fail : { status: 200, message: "Sent" };
+}
+```
+
+Three decisions are in there.
+
+**Don't stop early on `false`.** The email is a second channel and the record says what happened. One dead channel shouldn't take the others down with it. The throw path keeps its old behaviour and returns straight away; whether it should also carry on is a fair question to ask of your own code.
+
+**Do change the answer.** The person making the request is told, in plain words, that the text did not go and what to do about it.
+
+**Count what happened, not what was attempted.** The send metric used to increment on "the call returned". It now records `failed` when nothing took the text, so the dashboard and the answer agree.
+
+## The test: both directions, through the front door
+
+A test that checks the helper in isolation would pass before and after. The behaviour that broke is in the caller, so the test runs the real entry point with the helper stubbed:
+
+- When the helper returns `false`: the answer is the failure, the email was still sent once, and the record was still written once.
+- When the helper returns `true`, or the provider's own "accepted" object: the answer is still "sent". A guard that refuses everything isn't a guard.
+
+Asserting the email and the record in the failure case matters as much as asserting the 502. It pins the decision not to stop early, so a later cleanup that adds an early return gets a red build with a reason.
+
+## What I'd carry to other code
+
+1. **List every way a helper says no.** Throwing, returning `false`, returning `null`, returning an object with an error field. If it has more than one, the caller needs a branch for each.
+2. **"Didn't throw" is not "succeeded".** It only means the exception path wasn't taken.
+3. **A dead channel shouldn't cancel the live ones, but the answer must tell the truth.**
+4. **Test through the public entry point, both ways**, so the fix can't turn into "always fail".
+5. **Increment metrics on outcomes.**
+
+Runnable sketch and test: https://gist.github.com/ericgitangu/8eb3cf71ba522717e02d7b517f870b16
+
+Which helpers in your codebase say no in two different ways?
