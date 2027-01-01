@@ -1,0 +1,103 @@
+---
+published: true
+title: "A missing scope should shrink the answer, not empty it | Eric Gitangu"
+description: "Eric Gitangu on an endpoint that returned nothing when one optional input didn't resolve: a checklist built from items that are either scoped to an operating city or apply everywhere, a guard that bailed out before the everywhere items were ever read, the query-builder trap that ANDs an OR away, and how to tell a missing input that governs the whole answer from one that governs only a slice of it."
+date: "2027-01-01"
+tags: ["Eric Gitangu", "architecture", "api-design", "backend"]
+---
+
+I'm Eric Gitangu. I work on the backend of a mobility/fintech platform. This is a design note about an endpoint that answered with an empty list whenever one optional input failed to resolve — even though most of the answer never depended on that input at all. The change was built and tested on a release-candidate branch; it is not in production yet. Pattern note, not an incident report.
+
+## The answer is part unconditional, part scoped
+
+An endpoint builds the checklist of required items a user has to complete. The items come from a catalog, and each catalog entry is one of two kinds:
+
+- **scoped** — it applies only in a specific operating city, or
+- **everywhere** — it applies to everyone, no matter where they are. In the data that's either an entry with no city set (empty, null, or the field missing) or one explicitly flagged to apply everywhere.
+
+So a user's checklist is "the everywhere items, plus the items for their operating city." To build it, the endpoint resolves the user's operating city and queries the catalog.
+
+That word *plus* is the whole story. The everywhere items are unconditional. They are in every user's checklist by definition. The city only ever **adds** to that set.
+
+## The guard that threw the unconditional part away
+
+The endpoint opened with a guard. If it couldn't resolve an operating city — no saved location, nothing active for the user's country — it returned an empty list with a machine-readable reason, and returned it *before reading the catalog*:
+
+```js
+function requiredItemsFor(user) {
+  const city = resolveOperatingCity(user)   // may be null
+
+  // No city? Bail out with an empty list + a reason.
+  if (city == null) {
+    return empty("no_operating_area")       // <-- returns before the catalog is read
+  }
+
+  // City resolved: widen the query to also include the everywhere items.
+  const where = anyOf([
+    { scope: city },
+    { scope: NONE },        // no city set = applies everywhere
+    { everywhere: true },
+  ])
+  return catalog.find(where)
+}
+```
+
+The intent was reasonable: *don't dump every city's items on someone who has no city.* But look at where the widening lives. The `anyOf([...])` that pulls in the everywhere items sits **after** the guard. It only ever runs for users who already have a city. For a user with no city, the function returned at the guard and never reached it.
+
+So a user with no operating city got nothing — not "every city's items," which is what the guard was protecting against, but **nothing at all**, including the everywhere items that never needed a city in the first place. The guard was written to prevent an over-broad answer and it produced an under-broad one instead.
+
+## The query trap hiding inside the fix
+
+There's a second, quieter bug waiting in the "widen the query" step, and it's worth calling out because it's easy to reintroduce.
+
+When you build an OR across several conditions, you have to make sure the base query isn't still carrying the single-value equality you're trying to generalize. If the query already has `scope = city` sitting next to your new `anyOf([...])`, the two get ANDed together — and an everywhere item (with no city) fails `scope = city`, so the AND quietly cancels every everywhere row back out. You end up with exactly the city's items and none of the everywhere ones, and it looks like the OR "didn't work." It worked; something else un-did it. Strip the bare equality before you add the OR.
+
+## Narrow, don't empty
+
+The fix is to stop treating "no city" as a reason to answer nothing, and start treating it as a reason to answer *less*:
+
+```js
+function requiredItemsFor(user) {
+  const city = resolveOperatingCity(user)   // may be null
+
+  // The unconditional part. It never depended on a city.
+  const everywhere = [
+    { scope: NONE },        // no city set = applies everywhere
+    { everywhere: true },
+  ]
+
+  // With a city, ALSO include that city's items. Without one, just the everywhere set.
+  const where = city != null
+    ? anyOf([{ scope: city }, ...everywhere])
+    : anyOf(everywhere)
+
+  const items = catalog.find(where)
+
+  // Only now can we honestly call it empty — and only the no-city AND truly-empty
+  // case earns the reason code.
+  if (city == null && items.length === 0) {
+    return empty("no_operating_area")
+  }
+  return items
+}
+```
+
+Three things changed, and each is a small principle on its own:
+
+1. **The unconditional part is computed unconditionally.** The everywhere items are always in the query. The city is an *additional* branch, added only when it resolves. Absence of the city drops the city's slice and nothing else.
+2. **"Empty" is decided after the read, not before.** Whether the result is empty is a fact about the data, not about the inputs. You can't know it until you've looked. So the reason code moves below the query, and it fires only when the no-city user genuinely has no everywhere items to show.
+3. **"No city" stopped meaning "empty."** It now means "everywhere-only." That's a different, truthful state, and the endpoint finally tells it.
+
+## When failing closed is right, and when it isn't
+
+A couple of weeks ago I wrote about the opposite mistake: [a scoped list that failed *open* to everything](https://developer.ericgitangu.com/blog/scope-unresolved-fail-closed-not-everything) when its region didn't resolve — an unset filter matched every record instead of none. There, failing closed (return an empty sentinel with a reason) was exactly right, because the missing scope governed the **whole** answer. Letting it through leaked every region.
+
+This endpoint is the same shape and the opposite call. The instinct I'd built up — *unresolved scope, fail closed, return the sentinel* — was wrong here, because the missing scope governs only a **slice** of the answer. The everywhere items were always valid; scope had no say over them.
+
+So the question to ask when an optional input doesn't resolve isn't "fail open or fail closed?" It's narrower than that:
+
+> Does the missing input govern the **whole** answer, or just one dimension of it?
+
+If the whole answer depends on it — a filter that would otherwise match everything — fail closed. If it governs only a part, compute the part that never needed it, and let the absence drop only the slice it actually controls. Same symptom, two different correct answers, and the deciding factor is how much of the result the missing input actually owns.
+
+The test pins both halves: with no city, the endpoint returns the everywhere items (not an empty list), and the reason code appears only when even the everywhere set comes back empty; with a city, the result includes both that city's items and the everywhere set. Written red-first against the old guard, which failed it immediately.
