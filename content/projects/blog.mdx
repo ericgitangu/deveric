@@ -1,6 +1,6 @@
 ---
 title: Deveric Blog
-description: "Django tech blog deployed on Fly.io with PostgreSQL."
+description: "Django tech blog on Google Cloud Run with PostgreSQL."
 date: "2025-01-11"
 url: https://blog.ericgitangu.com
 repository: ericgitangu/blog
@@ -10,7 +10,7 @@ frameworks: [django]
 architectures: [mvc]
 ---
 
-A personal tech blog on AI, systems architecture, software engineering, and cybersecurity. Django on Fly.io, with PostgreSQL and a persistent volume for media.
+A personal tech blog on AI, systems architecture, software engineering, and cybersecurity. Django on Google Cloud Run with PostgreSQL. It previously ran on Fly.io; that deployment is retired.
 
 ## Features
 
@@ -28,8 +28,8 @@ A personal tech blog on AI, systems architecture, software engineering, and cybe
 | WSGI Server | Gunicorn |
 | Database | PostgreSQL |
 | Static Files | WhiteNoise |
-| Media Storage | Fly Volumes |
-| Deployment | Fly.io |
+| Media Storage | Django FileSystemStorage |
+| Deployment | Google Cloud Run |
 
 ## Architecture
 
@@ -39,10 +39,9 @@ Django App
     ├── Admin Dashboard
     └── Template Engine
 
-Fly.io Infrastructure
-    ├── App Machine (shared-cpu-1x)
-    ├── Fly Postgres (attached database)
-    └── Persistent Volume (/data/media)
+Google Cloud Run
+    ├── Container service (TLS terminated upstream)
+    └── PostgreSQL (via DATABASE_URL)
 ```
 
 ## Security

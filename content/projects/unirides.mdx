@@ -14,9 +14,9 @@ UniRides lets you request rides between two locations in Nairobi with fare estim
 
 # Architecture
 
-## Frontend: Next.js 16 PWA on Fly.io
+## Frontend: Next.js 16 PWA
 
-A client-rendered PWA built with Next.js 16, TailwindCSS v4 and `@vis.gl/react-google-maps`. It runs on Fly.io with scale-to-zero, so idle cost is $0.
+A client-rendered PWA built with Next.js 16, TailwindCSS v4 and `@vis.gl/react-google-maps`. It was hosted on Fly.io with scale-to-zero; that deployment is retired.
 
 ### Google Maps Platform
 
@@ -66,4 +66,4 @@ GCP services: Cloud Run (scale-to-zero), Secret Manager (JWT secret, DB URL, API
 
 ## Authentication
 
-NextAuth v5 with Google OAuth. Sessions are managed server-side, and JWTs are passed to the FastAPI backend. Fly.io deployments need `AUTH_TRUST_HOST=true` because they are not on localhost.
+NextAuth v5 with Google OAuth. Sessions are managed server-side, and JWTs are passed to the FastAPI backend. Deployments behind a hosting proxy, as the retired Fly.io one was, need `AUTH_TRUST_HOST=true` because they are not on localhost.
